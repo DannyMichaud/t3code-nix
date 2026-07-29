@@ -1,21 +1,21 @@
 // @effect-diagnostics nodeBuiltinImport:off
-import * as FS from "node:fs/promises";
-import * as Net from "node:net";
-import * as OS from "node:os";
-import * as Path from "node:path";
+import * as NodeFSP from "node:fs/promises";
+import * as NodeNet from "node:net";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { resolveLinuxWaylandEnvironment } from "./linuxDisplay.js";
 
 const runtimeDirs = new Set<string>();
-const socketServers = new Set<Net.Server>();
+const socketServers = new Set<NodeNet.Server>();
 
 async function createUnixSocket(socketPath: string): Promise<void> {
-  await FS.mkdir(Path.dirname(socketPath), { recursive: true });
+  await NodeFSP.mkdir(NodePath.dirname(socketPath), { recursive: true });
 
   await new Promise<void>((resolve, reject) => {
-    const server = Net.createServer();
+    const server = NodeNet.createServer();
     server.once("error", reject);
     server.listen(socketPath, () => {
       socketServers.add(server);
@@ -25,7 +25,7 @@ async function createUnixSocket(socketPath: string): Promise<void> {
 }
 
 async function makeRuntimeDir(): Promise<string> {
-  const runtimeDir = await FS.mkdtemp(Path.join(OS.tmpdir(), "t3code-wayland-"));
+  const runtimeDir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3code-wayland-"));
   runtimeDirs.add(runtimeDir);
   return runtimeDir;
 }
@@ -45,7 +45,7 @@ afterEach(async () => {
   socketServers.clear();
 
   for (const runtimeDir of runtimeDirs) {
-    await FS.rm(runtimeDir, { recursive: true, force: true });
+    await NodeFSP.rm(runtimeDir, { recursive: true, force: true });
   }
   runtimeDirs.clear();
 });
@@ -53,7 +53,7 @@ afterEach(async () => {
 describe("resolveLinuxWaylandEnvironment", () => {
   it("keeps an inherited wayland socket when it is still valid", async () => {
     const runtimeDir = await makeRuntimeDir();
-    const socketPath = Path.join(runtimeDir, "wayland-4");
+    const socketPath = NodePath.join(runtimeDir, "wayland-4");
     await createUnixSocket(socketPath);
 
     expect(
@@ -73,12 +73,12 @@ describe("resolveLinuxWaylandEnvironment", () => {
 
   it("recovers the active wayland socket from the current Hyprland instance lock", async () => {
     const runtimeDir = await makeRuntimeDir();
-    const hyprRuntimeDir = Path.join(runtimeDir, "hypr", "instance-a");
-    await FS.mkdir(hyprRuntimeDir, { recursive: true });
-    await FS.writeFile(Path.join(hyprRuntimeDir, "hyprland.lock"), "2554\nwayland-1\n");
-    await createUnixSocket(Path.join(hyprRuntimeDir, ".socket.sock"));
+    const hyprRuntimeDir = NodePath.join(runtimeDir, "hypr", "instance-a");
+    await NodeFSP.mkdir(hyprRuntimeDir, { recursive: true });
+    await NodeFSP.writeFile(NodePath.join(hyprRuntimeDir, "hyprland.lock"), "2554\nwayland-1\n");
+    await createUnixSocket(NodePath.join(hyprRuntimeDir, ".socket.sock"));
 
-    await createUnixSocket(Path.join(runtimeDir, "wayland-1"));
+    await createUnixSocket(NodePath.join(runtimeDir, "wayland-1"));
 
     expect(
       resolveLinuxWaylandEnvironment(
@@ -98,12 +98,12 @@ describe("resolveLinuxWaylandEnvironment", () => {
 
   it("falls back to a single Hyprland instance when the signature is missing", async () => {
     const runtimeDir = await makeRuntimeDir();
-    const hyprRuntimeDir = Path.join(runtimeDir, "hypr", "instance-a");
-    await FS.mkdir(hyprRuntimeDir, { recursive: true });
-    await FS.writeFile(Path.join(hyprRuntimeDir, "hyprland.lock"), "2554\nwayland-8\n");
-    await createUnixSocket(Path.join(hyprRuntimeDir, ".socket.sock"));
+    const hyprRuntimeDir = NodePath.join(runtimeDir, "hypr", "instance-a");
+    await NodeFSP.mkdir(hyprRuntimeDir, { recursive: true });
+    await NodeFSP.writeFile(NodePath.join(hyprRuntimeDir, "hyprland.lock"), "2554\nwayland-8\n");
+    await createUnixSocket(NodePath.join(hyprRuntimeDir, ".socket.sock"));
 
-    await createUnixSocket(Path.join(runtimeDir, "wayland-8"));
+    await createUnixSocket(NodePath.join(runtimeDir, "wayland-8"));
 
     expect(
       resolveLinuxWaylandEnvironment(
@@ -122,17 +122,23 @@ describe("resolveLinuxWaylandEnvironment", () => {
 
   it("recovers the matching Hyprland instance signature from an inherited wayland display", async () => {
     const runtimeDir = await makeRuntimeDir();
-    const firstHyprRuntimeDir = Path.join(runtimeDir, "hypr", "instance-a");
-    const secondHyprRuntimeDir = Path.join(runtimeDir, "hypr", "instance-b");
-    await FS.mkdir(firstHyprRuntimeDir, { recursive: true });
-    await FS.mkdir(secondHyprRuntimeDir, { recursive: true });
-    await FS.writeFile(Path.join(firstHyprRuntimeDir, "hyprland.lock"), "2554\nwayland-1\n");
-    await FS.writeFile(Path.join(secondHyprRuntimeDir, "hyprland.lock"), "2555\nwayland-2\n");
-    await createUnixSocket(Path.join(firstHyprRuntimeDir, ".socket.sock"));
-    await createUnixSocket(Path.join(secondHyprRuntimeDir, ".socket.sock"));
+    const firstHyprRuntimeDir = NodePath.join(runtimeDir, "hypr", "instance-a");
+    const secondHyprRuntimeDir = NodePath.join(runtimeDir, "hypr", "instance-b");
+    await NodeFSP.mkdir(firstHyprRuntimeDir, { recursive: true });
+    await NodeFSP.mkdir(secondHyprRuntimeDir, { recursive: true });
+    await NodeFSP.writeFile(
+      NodePath.join(firstHyprRuntimeDir, "hyprland.lock"),
+      "2554\nwayland-1\n",
+    );
+    await NodeFSP.writeFile(
+      NodePath.join(secondHyprRuntimeDir, "hyprland.lock"),
+      "2555\nwayland-2\n",
+    );
+    await createUnixSocket(NodePath.join(firstHyprRuntimeDir, ".socket.sock"));
+    await createUnixSocket(NodePath.join(secondHyprRuntimeDir, ".socket.sock"));
 
-    await createUnixSocket(Path.join(runtimeDir, "wayland-1"));
-    await createUnixSocket(Path.join(runtimeDir, "wayland-2"));
+    await createUnixSocket(NodePath.join(runtimeDir, "wayland-1"));
+    await createUnixSocket(NodePath.join(runtimeDir, "wayland-2"));
 
     expect(
       resolveLinuxWaylandEnvironment(
@@ -152,14 +158,20 @@ describe("resolveLinuxWaylandEnvironment", () => {
 
   it("deduplicates duplicate Hyprland lockfiles that point at the same socket", async () => {
     const runtimeDir = await makeRuntimeDir();
-    const firstHyprRuntimeDir = Path.join(runtimeDir, "hypr", "instance-a");
-    const secondHyprRuntimeDir = Path.join(runtimeDir, "hypr", "instance-b");
-    await FS.mkdir(firstHyprRuntimeDir, { recursive: true });
-    await FS.mkdir(secondHyprRuntimeDir, { recursive: true });
-    await FS.writeFile(Path.join(firstHyprRuntimeDir, "hyprland.lock"), "2554\nwayland-1\n");
-    await FS.writeFile(Path.join(secondHyprRuntimeDir, "hyprland.lock"), "859777\nwayland-1\n");
+    const firstHyprRuntimeDir = NodePath.join(runtimeDir, "hypr", "instance-a");
+    const secondHyprRuntimeDir = NodePath.join(runtimeDir, "hypr", "instance-b");
+    await NodeFSP.mkdir(firstHyprRuntimeDir, { recursive: true });
+    await NodeFSP.mkdir(secondHyprRuntimeDir, { recursive: true });
+    await NodeFSP.writeFile(
+      NodePath.join(firstHyprRuntimeDir, "hyprland.lock"),
+      "2554\nwayland-1\n",
+    );
+    await NodeFSP.writeFile(
+      NodePath.join(secondHyprRuntimeDir, "hyprland.lock"),
+      "859777\nwayland-1\n",
+    );
 
-    await createUnixSocket(Path.join(runtimeDir, "wayland-1"));
+    await createUnixSocket(NodePath.join(runtimeDir, "wayland-1"));
 
     expect(
       resolveLinuxWaylandEnvironment(
@@ -177,7 +189,7 @@ describe("resolveLinuxWaylandEnvironment", () => {
 
   it("uses the single available wayland socket when the session is wayland", async () => {
     const runtimeDir = await makeRuntimeDir();
-    await createUnixSocket(Path.join(runtimeDir, "wayland-2"));
+    await createUnixSocket(NodePath.join(runtimeDir, "wayland-2"));
 
     expect(
       resolveLinuxWaylandEnvironment(

@@ -17,7 +17,7 @@ import {
 } from "effect/unstable/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
 
-const UPSTREAM_REF = "767822446c7a594caa19609ca435281a9ec67e0d";
+const UPSTREAM_REF = "678157acaa819d5510adfe359abb5d0392cfe461";
 const USER_AGENT = "effect-codex-app-server-generator";
 const GITHUB_API_BASE =
   "https://api.github.com/repos/openai/codex/contents/codex-rs/app-server-protocol";
@@ -747,11 +747,9 @@ const generateFiles = Effect.fn("generateFiles")(function* () {
 
   yield* Effect.log(`Generated Codex App Server schemas from ${UPSTREAM_REF}`);
 
-  const path = yield* Path.Path;
-  const vpBin = path.join(import.meta.dirname, "..", "node_modules", "vite-plus", "bin", "vp");
   yield* Effect.service(ChildProcessSpawner.ChildProcessSpawner).pipe(
     Effect.flatMap((spawner) =>
-      spawner.spawn(ChildProcess.make(process.execPath, [vpBin, "fmt", generatedDir])),
+      spawner.spawn(ChildProcess.make("vp", ["fmt", generatedDir, "--write"])),
     ),
     Effect.flatMap((child) => child.exitCode),
     Effect.tap((code) =>

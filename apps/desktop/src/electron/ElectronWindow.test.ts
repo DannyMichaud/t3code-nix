@@ -1,31 +1,45 @@
 import { assert, describe, it } from "@effect/vitest";
+import { HostProcessPlatform } from "@t3tools/shared/hostProcess";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import type * as Electron from "electron";
-import { afterEach, beforeEach, vi } from "vite-plus/test";
+import { beforeEach, vi } from "vite-plus/test";
 
-const { appFocusMock, getAllWindowsMock } = vi.hoisted(() => ({
-  appFocusMock: vi.fn(),
-  getAllWindowsMock: vi.fn(),
-}));
+const { appFocusMock, browserWindowMock, getAllWindowsMock, getFocusedWindowMock } = vi.hoisted(
+  () => ({
+    appFocusMock: vi.fn(),
+    browserWindowMock: vi.fn(function BrowserWindowMock() {}),
+    getAllWindowsMock: vi.fn(),
+    getFocusedWindowMock: vi.fn(),
+  }),
+);
 
 vi.mock("electron", () => ({
   app: {
     focus: appFocusMock,
   },
-  BrowserWindow: {
+  BrowserWindow: Object.assign(browserWindowMock, {
     getAllWindows: getAllWindowsMock,
-  },
+    getFocusedWindow: getFocusedWindowMock,
+  }),
 }));
 
 import * as ElectronWindow from "./ElectronWindow.ts";
 
+const TestLayer = ElectronWindow.layer.pipe(
+  Layer.provide(Layer.succeed(HostProcessPlatform, "linux")),
+);
+
 function makeBrowserWindow(input: {
-  readonly destroyed?: boolean;
+  readonly id: number;
+  readonly destroyed: boolean;
   readonly minimized?: boolean;
   readonly visible?: boolean;
 }) {
   return {
-    isDestroyed: vi.fn(() => input.destroyed ?? false),
+    id: input.id,
+    isDestroyed: vi.fn(() => input.destroyed),
     isMinimized: vi.fn(() => input.minimized ?? false),
     isVisible: vi.fn(() => input.visible ?? true),
     restore: vi.fn(),
@@ -36,31 +50,81 @@ function makeBrowserWindow(input: {
 }
 
 describe("ElectronWindow", () => {
-  let originalPlatform: string;
-
   beforeEach(() => {
     appFocusMock.mockReset();
+    browserWindowMock.mockReset();
     getAllWindowsMock.mockReset();
-    originalPlatform = process.platform;
-    Object.defineProperty(process, "platform", {
-      value: "linux",
-      configurable: true,
-      writable: true,
-    });
+    getFocusedWindowMock.mockReset();
   });
 
-  afterEach(() => {
-    Object.defineProperty(process, "platform", {
-      value: originalPlatform,
-      configurable: true,
-      writable: true,
-    });
-  });
+  it.effect("preserves schema-safe creation context and the Electron cause", () =>
+    Effect.gen(function* () {
+      const cause = new Error("native BrowserWindow construction failed");
+      browserWindowMock.mockImplementationOnce(function BrowserWindowFailure() {
+        throw cause;
+      });
+      const options = {
+        title: "T3 Code",
+        width: 1100,
+        height: 780,
+        minWidth: 840,
+        minHeight: 620,
+        show: false,
+        modal: false,
+        frame: true,
+        transparent: false,
+        backgroundColor: "#101010",
+        icon: {} as Electron.NativeImage,
+        webPreferences: {
+          preload: "/tmp/preload.js",
+          partition: "persist:t3code-preview-test",
+          sandbox: true,
+          contextIsolation: true,
+          nodeIntegration: false,
+          webviewTag: true,
+          spellcheck: true,
+        },
+      } satisfies Electron.BrowserWindowConstructorOptions;
+      const electronWindow = yield* ElectronWindow.ElectronWindow;
+
+      const error = yield* electronWindow.create(options).pipe(Effect.flip);
+
+      assert.instanceOf(error, ElectronWindow.ElectronWindowCreateError);
+      assert.isTrue(ElectronWindow.isElectronWindowCreateError(error));
+      assert.deepEqual(error.options, {
+        title: "T3 Code",
+        width: 1100,
+        height: 780,
+        minWidth: 840,
+        minHeight: 620,
+        show: false,
+        modal: false,
+        frame: true,
+        transparent: false,
+        backgroundColor: "#101010",
+        webPreferences: {
+          preload: "/tmp/preload.js",
+          partition: "persist:t3code-preview-test",
+          backgroundThrottling: null,
+          sandbox: true,
+          contextIsolation: true,
+          nodeIntegration: false,
+          webviewTag: true,
+        },
+      });
+      assert.isFalse("icon" in error.options);
+      assert.isFalse("spellcheck" in error.options.webPreferences);
+      assert.strictEqual(error.cause, cause);
+      assert.equal(error.message, 'Failed to create Electron BrowserWindow "T3 Code" (1100x780).');
+      assert.notInclude(error.message, cause.message);
+      assert.deepEqual(browserWindowMock.mock.calls, [[options]]);
+    }).pipe(Effect.provide(TestLayer)),
+  );
 
   it.effect("skips windows destroyed before appearance sync runs", () =>
     Effect.gen(function* () {
-      const liveWindow = makeBrowserWindow({ destroyed: false });
-      const destroyedWindow = makeBrowserWindow({ destroyed: true });
+      const liveWindow = makeBrowserWindow({ id: 1, destroyed: false });
+      const destroyedWindow = makeBrowserWindow({ id: 2, destroyed: true });
       getAllWindowsMock.mockReturnValue([destroyedWindow, liveWindow]);
 
       const syncedWindows: Electron.BrowserWindow[] = [];
@@ -72,57 +136,165 @@ describe("ElectronWindow", () => {
       );
 
       assert.deepEqual(syncedWindows, [liveWindow]);
-    }).pipe(Effect.provide(ElectronWindow.layer)),
+    }).pipe(Effect.provide(TestLayer)),
   );
 
-  it.effect("leaves an already-visible window without re-presenting or demanding focus", () =>
+  it.effect("leaves an already-visible Linux window without demanding focus", () =>
     Effect.gen(function* () {
-      const window = makeBrowserWindow({ minimized: false, visible: true });
+      const window = makeBrowserWindow({ id: 3, destroyed: false, visible: true });
       const electronWindow = yield* ElectronWindow.ElectronWindow;
+
       yield* electronWindow.reveal(window);
 
-      assert.strictEqual((window.restore as ReturnType<typeof vi.fn>).mock.calls.length, 0);
-      assert.strictEqual((window.show as ReturnType<typeof vi.fn>).mock.calls.length, 0);
-      assert.strictEqual((window.showInactive as ReturnType<typeof vi.fn>).mock.calls.length, 0);
-      assert.strictEqual((window.focus as ReturnType<typeof vi.fn>).mock.calls.length, 0);
-    }).pipe(Effect.provide(ElectronWindow.layer)),
+      assert.equal((window.restore as ReturnType<typeof vi.fn>).mock.calls.length, 0);
+      assert.equal((window.show as ReturnType<typeof vi.fn>).mock.calls.length, 0);
+      assert.equal((window.showInactive as ReturnType<typeof vi.fn>).mock.calls.length, 0);
+      assert.equal((window.focus as ReturnType<typeof vi.fn>).mock.calls.length, 0);
+    }).pipe(Effect.provide(TestLayer)),
   );
 
-  it.effect("restores minimized windows and presents hidden windows without demanding focus", () =>
+  it.effect("restores minimized Linux windows and maps hidden windows without focus", () =>
     Effect.gen(function* () {
-      const minimizedWindow = makeBrowserWindow({ minimized: true, visible: true });
-      const hiddenWindow = makeBrowserWindow({ minimized: false, visible: false });
+      const minimizedWindow = makeBrowserWindow({
+        id: 4,
+        destroyed: false,
+        minimized: true,
+      });
+      const hiddenWindow = makeBrowserWindow({ id: 5, destroyed: false, visible: false });
       const electronWindow = yield* ElectronWindow.ElectronWindow;
 
       yield* electronWindow.reveal(minimizedWindow);
       yield* electronWindow.reveal(hiddenWindow);
 
-      assert.strictEqual(
-        (minimizedWindow.restore as ReturnType<typeof vi.fn>).mock.calls.length,
-        1,
-      );
-      assert.strictEqual((minimizedWindow.showInactive as ReturnType<typeof vi.fn>).mock.calls.length, 0);
-      assert.strictEqual((minimizedWindow.focus as ReturnType<typeof vi.fn>).mock.calls.length, 0);
-      assert.strictEqual((hiddenWindow.showInactive as ReturnType<typeof vi.fn>).mock.calls.length, 1);
-      assert.strictEqual((hiddenWindow.show as ReturnType<typeof vi.fn>).mock.calls.length, 0);
-      assert.strictEqual((hiddenWindow.focus as ReturnType<typeof vi.fn>).mock.calls.length, 0);
-    }).pipe(Effect.provide(ElectronWindow.layer)),
+      assert.equal((minimizedWindow.restore as ReturnType<typeof vi.fn>).mock.calls.length, 1);
+      assert.equal((minimizedWindow.showInactive as ReturnType<typeof vi.fn>).mock.calls.length, 0);
+      assert.equal((minimizedWindow.focus as ReturnType<typeof vi.fn>).mock.calls.length, 0);
+      assert.equal((hiddenWindow.showInactive as ReturnType<typeof vi.fn>).mock.calls.length, 1);
+      assert.equal((hiddenWindow.show as ReturnType<typeof vi.fn>).mock.calls.length, 0);
+      assert.equal((hiddenWindow.focus as ReturnType<typeof vi.fn>).mock.calls.length, 0);
+    }).pipe(Effect.provide(TestLayer)),
   );
 
-  it.effect("still demands focus on macOS to activate the app", () =>
+  it.effect("activates and focuses hidden macOS windows", () =>
     Effect.gen(function* () {
-      Object.defineProperty(process, "platform", {
-        value: "darwin",
-        configurable: true,
-        writable: true,
-      });
-      const window = makeBrowserWindow({ minimized: false, visible: false });
+      const window = makeBrowserWindow({ id: 6, destroyed: false, visible: false });
       const electronWindow = yield* ElectronWindow.ElectronWindow;
+
       yield* electronWindow.reveal(window);
 
-      assert.strictEqual((window.show as ReturnType<typeof vi.fn>).mock.calls.length, 1);
-      assert.strictEqual((window.focus as ReturnType<typeof vi.fn>).mock.calls.length, 1);
-      assert.strictEqual(appFocusMock.mock.calls.length, 1);
-    }).pipe(Effect.provide(ElectronWindow.layer)),
+      assert.equal((window.show as ReturnType<typeof vi.fn>).mock.calls.length, 1);
+      assert.equal((window.focus as ReturnType<typeof vi.fn>).mock.calls.length, 1);
+      assert.equal(appFocusMock.mock.calls.length, 1);
+    }).pipe(
+      Effect.provide(
+        ElectronWindow.layer.pipe(Layer.provide(Layer.succeed(HostProcessPlatform, "darwin"))),
+      ),
+    ),
+  );
+
+  it.effect("preserves window enumeration failures as structured defects", () =>
+    Effect.gen(function* () {
+      const cause = new Error("window enumeration failed");
+      getAllWindowsMock.mockImplementationOnce(() => {
+        throw cause;
+      });
+
+      const electronWindow = yield* ElectronWindow.ElectronWindow;
+      const exit = yield* Effect.exit(electronWindow.currentMainOrFirst);
+
+      assert.equal(exit._tag, "Failure");
+      if (exit._tag === "Failure") {
+        const error = Cause.squash(exit.cause);
+        assert.instanceOf(error, ElectronWindow.ElectronWindowOperationError);
+        assert.equal(error.operation, "list-windows");
+        assert.equal(error.platform, "linux");
+        assert.isNull(error.windowId);
+        assert.isNull(error.channel);
+        assert.strictEqual(error.cause, cause);
+        assert.notInclude(error.message, cause.message);
+      }
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("preserves reveal failures with the target window", () =>
+    Effect.gen(function* () {
+      const cause = new Error("window restore failed");
+      const window = {
+        id: 41,
+        isDestroyed: vi.fn(() => false),
+        isMinimized: vi.fn(() => true),
+        restore: vi.fn(() => {
+          throw cause;
+        }),
+      } as unknown as Electron.BrowserWindow;
+
+      const electronWindow = yield* ElectronWindow.ElectronWindow;
+      const exit = yield* Effect.exit(electronWindow.reveal(window));
+
+      assert.equal(exit._tag, "Failure");
+      if (exit._tag === "Failure") {
+        const error = Cause.squash(exit.cause);
+        assert.instanceOf(error, ElectronWindow.ElectronWindowOperationError);
+        assert.equal(error.operation, "reveal-window");
+        assert.equal(error.windowId, 41);
+        assert.isNull(error.channel);
+        assert.strictEqual(error.cause, cause);
+      }
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("preserves message delivery failures with window and channel context", () =>
+    Effect.gen(function* () {
+      const cause = new Error("renderer send failed");
+      const window = {
+        id: 42,
+        isDestroyed: vi.fn(() => false),
+        webContents: {
+          send: vi.fn(() => {
+            throw cause;
+          }),
+        },
+      } as unknown as Electron.BrowserWindow;
+      getAllWindowsMock.mockReturnValueOnce([window]);
+
+      const electronWindow = yield* ElectronWindow.ElectronWindow;
+      const exit = yield* Effect.exit(electronWindow.sendAll("desktop:update", { ready: true }));
+
+      assert.equal(exit._tag, "Failure");
+      if (exit._tag === "Failure") {
+        const error = Cause.squash(exit.cause);
+        assert.instanceOf(error, ElectronWindow.ElectronWindowOperationError);
+        assert.equal(error.operation, "send-window-message");
+        assert.equal(error.windowId, 42);
+        assert.equal(error.channel, "desktop:update");
+        assert.strictEqual(error.cause, cause);
+      }
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("preserves destroy failures with the target window", () =>
+    Effect.gen(function* () {
+      const cause = new Error("window destroy failed");
+      const window = {
+        id: 43,
+        destroy: vi.fn(() => {
+          throw cause;
+        }),
+      } as unknown as Electron.BrowserWindow;
+      getAllWindowsMock.mockReturnValueOnce([window]);
+
+      const electronWindow = yield* ElectronWindow.ElectronWindow;
+      const exit = yield* Effect.exit(electronWindow.destroyAll);
+
+      assert.equal(exit._tag, "Failure");
+      if (exit._tag === "Failure") {
+        const error = Cause.squash(exit.cause);
+        assert.instanceOf(error, ElectronWindow.ElectronWindowOperationError);
+        assert.equal(error.operation, "destroy-window");
+        assert.equal(error.windowId, 43);
+        assert.isNull(error.channel);
+        assert.strictEqual(error.cause, cause);
+      }
+    }).pipe(Effect.provide(TestLayer)),
   );
 });

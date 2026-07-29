@@ -1,7 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off
-import * as FS from "node:fs";
-import * as OS from "node:os";
-import * as Path from "node:path";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 
 export type LinuxWaylandEnvironment = {
   readonly WAYLAND_DISPLAY: string;
@@ -32,7 +32,7 @@ function resolveRuntimeDir(env: NodeJS.ProcessEnv): string | undefined {
   }
 
   try {
-    return Path.join("/run/user", String(OS.userInfo().uid));
+    return NodePath.join("/run/user", String(NodeOS.userInfo().uid));
   } catch {
     return undefined;
   }
@@ -40,19 +40,19 @@ function resolveRuntimeDir(env: NodeJS.ProcessEnv): string | undefined {
 
 function isExistingUnixSocket(path: string): boolean {
   try {
-    return FS.statSync(path).isSocket();
+    return NodeFS.statSync(path).isSocket();
   } catch {
     return false;
   }
 }
 
 function isValidWaylandDisplay(runtimeDir: string, displayName: string): boolean {
-  return isExistingUnixSocket(Path.join(runtimeDir, displayName));
+  return isExistingUnixSocket(NodePath.join(runtimeDir, displayName));
 }
 
 function parseHyprlandLockFile(lockFilePath: string): string | undefined {
   try {
-    const lines = FS.readFileSync(lockFilePath, "utf8")
+    const lines = NodeFS.readFileSync(lockFilePath, "utf8")
       .split(/\r?\n/u)
       .map((line) => line.trim())
       .filter(Boolean);
@@ -64,11 +64,11 @@ function parseHyprlandLockFile(lockFilePath: string): string | undefined {
 }
 
 function readValidHyprlandInstances(runtimeDir: string): ReadonlyArray<HyprlandInstance> {
-  const hyprRuntimeDir = Path.join(runtimeDir, "hypr");
+  const hyprRuntimeDir = NodePath.join(runtimeDir, "hypr");
 
-  let entries: ReadonlyArray<FS.Dirent>;
+  let entries: ReadonlyArray<NodeFS.Dirent>;
   try {
-    entries = FS.readdirSync(hyprRuntimeDir, { withFileTypes: true });
+    entries = NodeFS.readdirSync(hyprRuntimeDir, { withFileTypes: true });
   } catch {
     return [];
   }
@@ -76,8 +76,8 @@ function readValidHyprlandInstances(runtimeDir: string): ReadonlyArray<HyprlandI
   return entries
     .filter((entry) => entry.isDirectory())
     .map((entry) => {
-      const instanceDir = Path.join(hyprRuntimeDir, entry.name);
-      const socketName = parseHyprlandLockFile(Path.join(instanceDir, "hyprland.lock"));
+      const instanceDir = NodePath.join(hyprRuntimeDir, entry.name);
+      const socketName = parseHyprlandLockFile(NodePath.join(instanceDir, "hyprland.lock"));
       if (!socketName || !isValidWaylandDisplay(runtimeDir, socketName)) {
         return null;
       }
@@ -85,7 +85,7 @@ function readValidHyprlandInstances(runtimeDir: string): ReadonlyArray<HyprlandI
       return {
         signature: entry.name,
         socketName,
-        controllable: isExistingUnixSocket(Path.join(instanceDir, ".socket.sock")),
+        controllable: isExistingUnixSocket(NodePath.join(instanceDir, ".socket.sock")),
       } satisfies HyprlandInstance;
     })
     .filter((instance): instance is HyprlandInstance => instance !== null);
@@ -149,9 +149,9 @@ function resolveHyprlandInstanceSignature(
 }
 
 function resolveSingleWaylandDisplay(runtimeDir: string): string | undefined {
-  let entries: ReadonlyArray<FS.Dirent>;
+  let entries: ReadonlyArray<NodeFS.Dirent>;
   try {
-    entries = FS.readdirSync(runtimeDir, { withFileTypes: true });
+    entries = NodeFS.readdirSync(runtimeDir, { withFileTypes: true });
   } catch {
     return undefined;
   }
@@ -188,7 +188,7 @@ export function resolveLinuxWaylandEnvironment(
   env: NodeJS.ProcessEnv = process.env,
   options: ResolveLinuxWaylandEnvironmentOptions = {},
 ): LinuxWaylandEnvironment | null {
-  const platform = options.platform ?? process.platform;
+  const platform = options.platform;
   if (platform !== "linux") {
     return null;
   }
