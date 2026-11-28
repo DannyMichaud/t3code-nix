@@ -1,5 +1,5 @@
 {
-  description = "t3code fork";
+  description = "D3 Code (t3code fork)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -11,7 +11,7 @@
       let
         pkgs = import nixpkgs { inherit system; };
 
-        desktopRuntimeLibs = pkgs.lib.optionals pkgs.stdenv.isLinux (with pkgs; [
+        desktopRuntimeLibs = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux (with pkgs; [
           alsa-lib
           atk
           cairo
@@ -47,20 +47,21 @@
           packages = with pkgs; [
             bash
             coreutils
-            electron_40
+            electron_44
             gcc
             git
-            nodejs_24
+            nodejs_26
             pkg-config
             pnpm
             python3
           ] ++ desktopRuntimeLibs;
 
           LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath desktopRuntimeLibs;
-          ELECTRON_OVERRIDE_DIST_PATH = pkgs.lib.optionalString pkgs.stdenv.isLinux "${pkgs.electron_40}/bin";
+          ELECTRON_OVERRIDE_DIST_PATH = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux "${pkgs.electron_44}/bin";
+          npm_config_manage_package_manager_versions = "false";
 
           shellHook = ''
-            echo "t3code-nix dev shell"
+            echo "D3 Code dev shell"
             echo "Run: pnpm install --frozen-lockfile"
             echo "Then: pnpm dev"
           '';
