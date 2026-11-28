@@ -174,10 +174,18 @@ function resetRuntime(electronDir) {
 }
 
 export function ensureElectronRuntime() {
+  const platformPath = getPlatformPath();
+  const overrideDistPath = process.env.ELECTRON_OVERRIDE_DIST_PATH?.trim();
+  if (overrideDistPath) {
+    const overrideElectronPath = NodePath.join(overrideDistPath, platformPath);
+    if (NodeFS.existsSync(overrideElectronPath)) {
+      return overrideElectronPath;
+    }
+  }
+
   const electronPackageJsonPath = require.resolve("electron/package.json");
   const electronPackageJson = JSON.parse(NodeFS.readFileSync(electronPackageJsonPath, "utf8"));
   const electronDir = NodePath.dirname(electronPackageJsonPath);
-  const platformPath = getPlatformPath();
   const electronPath = NodePath.join(electronDir, "dist", platformPath);
   const needsInstall = () =>
     missingRuntimePaths(electronDir, platformPath).length > 0 ||

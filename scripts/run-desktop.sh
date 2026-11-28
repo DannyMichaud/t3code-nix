@@ -6,14 +6,17 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dev-profile.sh"
 
 ROOT_DIR="$(t3code_root_dir)"
 DEV_PROFILE_PATH="$(t3code_dev_profile_path)"
+BUILD_STAMP_FILE="apps/desktop/dist-electron/.build-stamp"
 FORWARD_ARGS=()
 
 t3code_desktop_artifacts_stale() {
   local artifact source
   local artifacts=(
+    "apps/desktop/dist-electron/boot.cjs"
     "apps/desktop/dist-electron/main.cjs"
     "apps/desktop/dist-electron/preload.cjs"
     "apps/server/dist/bin.mjs"
+    "$BUILD_STAMP_FILE"
   )
   local sources=(
     "package.json"
@@ -38,16 +41,22 @@ t3code_desktop_artifacts_stale() {
     if [[ ! -f "$artifact" ]]; then
       return 0
     fi
+  done
 
-    for source in "${sources[@]}"; do
-      if [[ -f "$source" && "$source" -nt "$artifact" ]]; then
-        return 0
-      fi
+  # Compare sources against the post-build stamp and ignore build-generated files
+  # (like AnnotationStyles.generated.ts) that are written during the build itself.
+  for source in "${sources[@]}"; do
+    if [[ -f "$source" && "$source" -nt "$BUILD_STAMP_FILE" ]]; then
+      return 0
+    fi
 
-      if [[ -d "$source" ]] && [[ -n "$(find "$source" -type f -newer "$artifact" -print -quit)" ]]; then
-        return 0
-      fi
-    done
+    if [[ -d "$source" ]] && [[ -n "$(
+      find "$source" \
+        \( -name node_modules -o -name dist -o -name dist-electron -o -name .vite-plus -o -name .turbo \) -prune -o \
+        -type f ! -name '*.generated.ts' ! -name '*.tsbuildinfo' -newer "$BUILD_STAMP_FILE" -print -quit
+    )" ]]; then
+      return 0
+    fi
   done
 
   return 1
@@ -87,11 +96,12 @@ fi
 cd "$ROOT_DIR"
 
 if t3code_desktop_artifacts_stale; then
-  echo "Building desktop runtime artifacts for non-dev launch"
+  echo "Building D3 Code desktop runtime artifacts"
   pnpm exec vp run --filter @t3tools/web --filter @t3tools/desktop --filter t3 build
+  touch "$BUILD_STAMP_FILE"
 fi
 
 export T3CODE_DEVICE_SCALE_FACTOR="${T3CODE_DEVICE_SCALE_FACTOR:-1.25}"
 
-echo "Launching t3code desktop from built artifacts"
-exec pnpm run start:desktop -- "${FORWARD_ARGS[@]}"
+echo "Launching D3 Code desktop from built artifacts"
+exec node "$ROOT_DIR/apps/desktop/scripts/start-electron.mjs" "${FORWARD_ARGS[@]}"

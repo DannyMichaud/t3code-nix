@@ -17,6 +17,7 @@ import {
   getStoredCustomThemeCollection,
   invalidateCustomThemes,
   installCustomTheme,
+  isKnownThemePreference,
   parseThemeFile,
   parseThemeHalves,
   publishedThemeDefinitions,
