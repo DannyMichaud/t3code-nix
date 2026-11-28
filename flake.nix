@@ -29,6 +29,7 @@
           libxext
           libxfixes
           libxi
+          libxkbcommon
           libxrandr
           libxrender
           libxscrnsaver
@@ -38,6 +39,7 @@
           nspr
           nss
           pango
+          stdenv.cc.cc.lib
         ]);
       in
       {
