@@ -568,6 +568,22 @@ export const ProjectEnsureScratchResult = Schema.Struct({
 });
 export type ProjectEnsureScratchResult = typeof ProjectEnsureScratchResult.Type;
 
+export const ProjectEnsureSocraticTutorResult = Schema.Struct({
+  projectId: ProjectId,
+});
+export type ProjectEnsureSocraticTutorResult = typeof ProjectEnsureSocraticTutorResult.Type;
+
+export const SocraticTutorExportObsidianInput = Schema.Struct({
+  threadId: ThreadId,
+});
+export type SocraticTutorExportObsidianInput = typeof SocraticTutorExportObsidianInput.Type;
+
+export const SocraticTutorExportObsidianResult = Schema.Struct({
+  path: TrimmedNonEmptyString,
+  title: TrimmedNonEmptyString,
+});
+export type SocraticTutorExportObsidianResult = typeof SocraticTutorExportObsidianResult.Type;
+
 export const ProjectCreateNewInput = Schema.Struct({
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
 });

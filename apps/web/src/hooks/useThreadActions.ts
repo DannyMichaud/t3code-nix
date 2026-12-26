@@ -29,7 +29,7 @@ import { useComposerDraftStore } from "../composerDraftStore";
 import { environmentSession, readEnvironmentScope } from "../state/session";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentServerConfigsAtom } from "../state/server";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { isScratchProject, isSocraticTutorProject } from "@t3tools/client-runtime/state/projects";
 import { orchestrationEnvironment } from "../state/orchestration";
 import { projectEnvironment } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
@@ -577,6 +577,7 @@ export function useThreadActions() {
       orphanedWorktreePath !== null &&
       threadProject !== null &&
       !isScratchProject(threadProject, environmentConfig?.scratchWorkspaceRoot) &&
+      !isSocraticTutorProject(threadProject, environmentConfig?.socraticTutorWorkspaceRoot) &&
       localApi
     ) {
       const sessionResult = await loadSessionState(threadRef.environmentId);

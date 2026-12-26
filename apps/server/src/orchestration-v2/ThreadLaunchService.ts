@@ -436,9 +436,12 @@ const make = Effect.gen(function* () {
     const strategy = input.workspaceStrategy;
     if (strategy.type !== "worktree") return;
     const commandId = input.commandId;
-    const [isScratch, receipt, projectOption] = yield* Effect.all(
+    const [isScratch, isSocraticTutor, receipt, projectOption] = yield* Effect.all(
       [
         managedFolders.isScratchProject(input.projectId),
+        managedFolders.isSocraticTutorProject
+          ? managedFolders.isSocraticTutorProject(input.projectId)
+          : Effect.succeed(false),
         commandId === undefined
           ? Effect.succeedNone
           : receipts.getByCommandId(commandId).pipe(Effect.orElseSucceed(() => Option.none())),
@@ -446,8 +449,8 @@ const make = Effect.gen(function* () {
       ],
       { concurrency: "unbounded" },
     );
-    // launch() turns a Scratch worktree request into a root launch.
-    if (isScratch) return;
+    // launch() turns a Scratch or Socratic Tutor worktree request into a root launch.
+    if (isScratch || isSocraticTutor) return;
     if (Option.isSome(receipt) && receipt.value.status === "accepted") return;
     const project = Option.getOrUndefined(projectOption);
     if (project === undefined) return;
@@ -1445,13 +1448,17 @@ const make = Effect.gen(function* () {
 
   const launch: ThreadLaunchService["Service"]["launch"] = Effect.fn("ThreadLaunchService.launch")(
     function* (request) {
-      // Scratch has no Git repository. Normalize before folder allocation so
-      // durable preparation and retries use the thread's own Scratch folder.
-      const input: ThreadLaunchInput =
+      // Scratch and Socratic Tutor have no Git repository. Normalize before folder allocation so
+      // durable preparation and retries use the thread's own managed folder.
+      const isManagedRootOnly =
         request.workspaceStrategy.type === "worktree" &&
-        (yield* managedFolders.isScratchProject(request.projectId))
-          ? { ...request, workspaceStrategy: { type: "root" } }
-          : request;
+        ((yield* managedFolders.isScratchProject(request.projectId)) ||
+          (managedFolders.isSocraticTutorProject
+            ? yield* managedFolders.isSocraticTutorProject(request.projectId)
+            : false));
+      const input: ThreadLaunchInput = isManagedRootOnly
+        ? { ...request, workspaceStrategy: { type: "root" } }
+        : request;
       yield* ProjectCloneTracker.rejectCommandsDuringClone(cloneTracker, {
         type: "thread.create",
         projectId: input.projectId,

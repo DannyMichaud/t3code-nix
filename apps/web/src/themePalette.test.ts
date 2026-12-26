@@ -29,6 +29,7 @@ import {
   T3_CHAT_THEME,
   GROVE_THEME,
   GRUVBOX_THEME,
+  OPENSTARS_THEME,
   updateCustomTheme,
   updateThemeColorFamily,
   CUSTOM_THEMES_STORAGE_KEY,
@@ -90,6 +91,8 @@ describe("theme files", () => {
       getStandardThemeColors("light"),
       getStandardThemeColors("dark"),
       ...BUILT_IN_THEMES.flatMap((theme) => [theme.colors, ...Object.values(theme.variants ?? {})]),
+      GRUVBOX_THEME.colors,
+      OPENSTARS_THEME.colors,
     ];
     for (const colors of palettes) {
       expect(
@@ -320,6 +323,14 @@ describe("theme files", () => {
     expect(canonicalThemePreference("gruvbox-dark")).toBe(GRUVBOX_THEME.id);
     expect(resolveThemeAppearance(GRUVBOX_THEME.id, false, true)).toBe("dark");
     expect(resolveDesktopTheme(GRUVBOX_THEME.id, true)).toBe("dark");
+  });
+
+  it("keeps the OpenStars space palette as a dark-only built-in theme", () => {
+    expect(getThemeDefinition(OPENSTARS_THEME.id)).toBe(OPENSTARS_THEME);
+    expect(getThemeModes(OPENSTARS_THEME)).toEqual(["dark"]);
+    expect(isKnownThemePreference(OPENSTARS_THEME.id)).toBe(true);
+    expect(resolveThemeAppearance(OPENSTARS_THEME.id, false, true)).toBe("dark");
+    expect(resolveDesktopTheme(OPENSTARS_THEME.id, true)).toBe("dark");
   });
 
   it("preserves valid imported-theme collections and drops malformed metadata", () => {

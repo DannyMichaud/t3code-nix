@@ -7,6 +7,18 @@ import {
 import * as Schema from "effect/Schema";
 import recommendationPolicy from "./speechRecommendationPolicy.json" with { type: "json" };
 
+// Handy's bestScore: a model three times as fast may make `speedTradeErrorShare` more errors.
+const SPEED_EXPONENT = Math.log(1 / (1 - recommendationPolicy.speedTradeErrorShare)) / Math.log(3);
+function bestScore(error: number, worst: number, wait: number, streaming: boolean) {
+  const policy = recommendationPolicy;
+  const blended = (1 - policy.worstLanguageWeight) * error + policy.worstLanguageWeight * worst;
+  const accuracy = streaming ? blended * (1 - policy.streamingErrorDiscount) : blended;
+  return (
+    Math.log(accuracy + policy.errorOffsetPercent) +
+    SPEED_EXPONENT * Math.log(Math.max(wait, policy.instantWaitSeconds))
+  );
+}
+
 const decodeOptions = Schema.decodeUnknownSync(Schema.fromJsonString(SpeechTranscriptionOptions));
 const encodeOptions = Schema.encodeSync(Schema.fromJsonString(SpeechTranscriptionOptions));
 
@@ -14,6 +26,7 @@ export type SpeechRecommendationRole = "recommended" | "faster" | "accurate";
 type RecommendationModel = {
   readonly id: string;
   readonly languages: readonly string[];
+  readonly supportsStreaming?: boolean;
   readonly benchmark?: {
     readonly accuracy: Readonly<Record<string, { readonly errorPercent: number }>>;
     readonly secondsPer30s: {
@@ -48,13 +61,14 @@ export function recommendSpeechModels(
     const error = Math.exp(
       measured.reduce((sum, value) => sum + Math.log(value), 0) / measured.length,
     );
+    const worst = Math.max(...measured);
     return [
       {
         id: model.id,
         error,
-        worst: Math.max(...measured),
+        worst,
         wait,
-        cost: error + policy.waitWeight * Math.max(0, wait - policy.freeWaitSeconds),
+        cost: bestScore(error, worst, wait, model.supportsStreaming === true),
       },
     ];
   });
@@ -66,10 +80,18 @@ export function recommendSpeechModels(
       (best, item) => (best === undefined || score(item) < score(best) ? item : best),
       undefined,
     );
-  const withinBudget = pool.filter((model) => model.wait <= policy.overallMaxWaitSeconds);
+  // Past the overall budget the score decides within the Accurate budget, then the quickest wins.
   const best = (
     useful.length
-      ? lowest(withinBudget.length ? withinBudget : pool, (model) => model.cost)
+      ? (lowest(
+          pool.filter((model) => model.wait <= policy.overallMaxWaitSeconds),
+          (model) => model.cost,
+        ) ??
+        lowest(
+          pool.filter((model) => model.wait <= policy.accurateMaxWaitSeconds),
+          (model) => model.cost,
+        ) ??
+        lowest(pool, (model) => model.wait + model.error / 1000))
       : lowest(pool, (model) => model.worst + model.error / 1000)
   )!;
   const quicker = pool.filter((model) => model.wait < best.wait);

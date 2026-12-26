@@ -385,6 +385,41 @@ it.effect("still knows No project when its folder is the target of a symlinked S
   ),
 );
 
+it.effect("creates, recognizes, and allocates per-thread folders for Socratic Tutor", () =>
+  withScratch(() =>
+    Effect.gen(function* () {
+      const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const projects = yield* ProjectService.ProjectService;
+      const fileSystem = yield* FileSystem.FileSystem;
+
+      const tutorRoot = Option.getOrThrow(yield* folders.socraticTutorRoot);
+      const { projectId } = yield* folders.ensureSocraticTutorProject;
+      assert.equal((yield* folders.ensureSocraticTutorProject).projectId, projectId);
+      assert.isTrue(yield* folders.isSocraticTutorProject(projectId));
+      assert.isFalse(yield* folders.isScratchProject(projectId));
+
+      const project = Option.getOrThrow(yield* projects.getById(projectId));
+      assert.equal(project.title, "Socratic Tutor");
+      assert.equal(project.workspaceRoot, tutorRoot);
+      assert.deepEqual(project.projectIcon, {
+        kind: "lucide",
+        name: "graduation-cap",
+        color: "amber",
+      });
+
+      const threadFolder = Option.getOrThrow(
+        yield* folders.folderForThread({
+          projectId,
+          threadId: ThreadId.make("thread-tutor-1"),
+          text: "Teach me Rust ownership",
+        }),
+      );
+      assert.isTrue(threadFolder.startsWith(tutorRoot));
+      assert.isTrue(yield* fileSystem.exists(threadFolder));
+    }),
+  ),
+);
+
 const GIT_IDENTITY_KEYS = [
   "GIT_AUTHOR_NAME",
   "GIT_AUTHOR_EMAIL",

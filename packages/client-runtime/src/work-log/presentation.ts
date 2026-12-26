@@ -742,6 +742,9 @@ function summaryActionPriority(action: ToolGroupAction | T3McpToolSummaryAction)
     case "project-update":
     case "project-delete":
     case "project-clone":
+    case "project-registry-update":
+    case "project-registry-clear":
+    case "project-message-send":
     case "environment-update":
     case "theme-set":
     case "attachment-prepare":

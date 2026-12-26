@@ -102,6 +102,10 @@ if t3code_desktop_artifacts_stale; then
 fi
 
 export T3CODE_DEVICE_SCALE_FACTOR="${T3CODE_DEVICE_SCALE_FACTOR:-1.25}"
+export T3CODE_CLERK_STORAGE_DIR="${T3CODE_CLERK_STORAGE_DIR:-$HOME/.t3/userdata/clerk}"
+if [[ -z "${T3CODE_DESKTOP_LAUNCHER_PATH:-}" ]]; then
+  export T3CODE_DESKTOP_LAUNCHER_PATH="$ROOT_DIR/scripts/open-desktop.sh"
+fi
 
 echo "Launching D3 Code desktop from built artifacts"
 exec node "$ROOT_DIR/apps/desktop/scripts/start-electron.mjs" "${FORWARD_ARGS[@]}"

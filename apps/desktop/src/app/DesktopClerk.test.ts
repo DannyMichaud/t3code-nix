@@ -65,9 +65,11 @@ const layerDesktopClerk = (
   },
   listeners = new Map<string, (...args: unknown[]) => void>(),
   stateDir = clerkStateDir,
+  clerkStorageDir?: string,
 ) => {
   const environment = DesktopEnvironment.DesktopEnvironment.of({
     stateDir,
+    ...(clerkStorageDir === undefined ? {} : { clerkStorageDir }),
     isDevelopment,
     appDataDirectory: "/tmp/app-data",
     platform,
@@ -497,5 +499,32 @@ it.effect("hands web and app links to the renderer and leaves other links alone"
         }),
       ),
     );
+  }),
+);
+
+it.effect("uses environment.clerkStorageDir when configured", () =>
+  Effect.gen(function* () {
+    const sharedDir = "/tmp/shared-clerk";
+    storageMock.mockReturnValue(storageAdapter);
+    createClerkBridgeMock.mockReturnValue({ cleanup: vi.fn() });
+
+    yield* Effect.scoped(
+      DesktopClerk.DesktopClerk.pipe(
+        Effect.provide(
+          layerDesktopClerk(
+            false,
+            [],
+            "linux",
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            sharedDir,
+          ),
+        ),
+      ),
+    );
+
+    assert.deepStrictEqual(storageMock.mock.calls, [[{ path: sharedDir }]]);
   }),
 );

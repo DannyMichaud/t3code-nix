@@ -267,6 +267,7 @@ function makeHarness(options: HarnessOptions = {}) {
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         namedProjectsRoot: "/projects",
         isScratchProject: () => Effect.succeed(false),
+        isSocraticTutorProject: () => Effect.succeed(false),
         folderForThread: () => Effect.succeedNone,
       }),
   );
@@ -1152,6 +1153,7 @@ function scratchHarness({ scratch = true }: { readonly scratch?: boolean } = {})
     managedFolders: Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
       namedProjectsRoot: "/projects",
       isScratchProject: (id) => Effect.succeed(scratch && id === projectId),
+      isSocraticTutorProject: () => Effect.succeed(false),
       folderForThread: (input) =>
         Effect.sync(() => {
           if (!scratch || input.projectId !== projectId) return Option.none();
@@ -2526,6 +2528,7 @@ it.effect("reports one concurrent same-command launch as new and the rest as res
       managedFolders: Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         namedProjectsRoot: "/projects",
         isScratchProject: () => Effect.succeed(false),
+        isSocraticTutorProject: () => Effect.succeed(false),
         folderForThread: () =>
           Ref.updateAndGet(arrived, (count) => count + 1).pipe(
             Effect.tap((count) =>

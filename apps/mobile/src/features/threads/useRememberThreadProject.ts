@@ -1,5 +1,5 @@
 import { useFocusEffect } from "@react-navigation/native";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { isScratchProject, isSocraticTutorProject } from "@t3tools/client-runtime/state/projects";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { AsyncResult } from "effect/reactivity";
@@ -16,7 +16,8 @@ export function useRememberThreadProject(project: EnvironmentProject | null) {
   const remember =
     project !== null &&
     serverConfig !== null &&
-    !isScratchProject(project, serverConfig.scratchWorkspaceRoot);
+    !isScratchProject(project, serverConfig.scratchWorkspaceRoot) &&
+    !isSocraticTutorProject(project, serverConfig.socraticTutorWorkspaceRoot);
 
   useFocusEffect(
     useCallback(() => {

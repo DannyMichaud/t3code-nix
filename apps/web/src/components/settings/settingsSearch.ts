@@ -1094,6 +1094,18 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "model-catalog",
+    title: msg("Model catalog"),
+    to: "/settings/providers",
+    scope: "project-defaults",
+    searchTerms: [
+      msg(
+        "orchestration orchestrator delegate delegation guidance strengths avoid caveats models cross provider project override",
+      ),
+    ],
+    providerSettingsOnly: true,
+  },
+  {
     id: "usage-providers",
     title: msg("Usage providers"),
     to: "/settings/providers",

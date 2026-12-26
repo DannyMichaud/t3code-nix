@@ -401,6 +401,7 @@ export interface ChatComposerProps {
   promptHistoryEntries: ReadonlyArray<TimelineEntry>;
   forceExpandedOnMobile: boolean;
   projectSelectionRequired: boolean;
+  placeholderOverride?: string | null | undefined;
 
   phase: SessionPhase;
   canInterrupt: boolean;
@@ -552,6 +553,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     promptHistoryEntries,
     forceExpandedOnMobile,
     projectSelectionRequired,
+    placeholderOverride,
     phase,
     canInterrupt,
     isSendBusy,
@@ -3989,7 +3991,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             ? gt("Choose a project above to start a thread")
                             : showProviderUnavailable
                               ? gt("Enable a provider in Settings to send a message")
-                              : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                              : (placeholderOverride ??
+                                offeredPromptSuggestion ??
+                                m(DEFAULT_COMPOSER_PLACEHOLDER))
                     }
                     placeholderSuffix={
                       offeredPromptSuggestion !== null ? (

@@ -658,6 +658,14 @@ export const OrchestratorMcpModelOption = Schema.Struct({
 });
 export type OrchestratorMcpModelOption = typeof OrchestratorMcpModelOption.Type;
 
+export const OrchestratorMcpModelGuidance = Schema.Struct({
+  summary: Schema.optional(Schema.String),
+  useFor: Schema.optional(Schema.Array(Schema.String)),
+  avoidFor: Schema.optional(Schema.Array(Schema.String)),
+  caveats: Schema.optional(Schema.String),
+});
+export type OrchestratorMcpModelGuidance = typeof OrchestratorMcpModelGuidance.Type;
+
 export const OrchestratorMcpProviderCapability = Schema.Struct({
   providerInstanceId: ProviderInstanceId,
   driverKind: ProviderDriverKind,
@@ -668,6 +676,7 @@ export const OrchestratorMcpProviderCapability = Schema.Struct({
       /** Omitted when it only restates the id. */
       label: Schema.optional(Schema.String),
       options: Schema.optional(Schema.Array(OrchestratorMcpModelOption)),
+      guidance: Schema.optional(OrchestratorMcpModelGuidance),
     }),
   ),
   /** Models left out of `models`: unlisted visible models, or matches past the cap with `search`. */
@@ -707,6 +716,7 @@ export const OrchestratorMcpCapabilitiesResult = Schema.Struct({
   inheritedOptions: Schema.optional(Schema.Array(ProviderOptionSelection)),
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
+  orchestrationNotes: Schema.optional(Schema.String),
   providers: Schema.Array(OrchestratorMcpProviderCapability),
   features: Schema.Struct({
     appOwnedSubagents: Schema.Boolean,

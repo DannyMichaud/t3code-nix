@@ -107,6 +107,10 @@ export interface TimelineRowSharedState {
   onWorktreeSetupWorkLocally: (() => void) | null;
   onOpenWorktreeSetupTerminal: ((terminalId: string) => void) | null;
   workGroupViewState: WorkGroupViewState;
+  /** True in Socratic Tutor threads so math rendering is always enabled. */
+  socraticTutorMode?: boolean | undefined;
+  /** True when the Mastery panel is open with a parsed skill map, stripping inline ASCII duplicates. */
+  stripSocraticSkillMap?: boolean | undefined;
 }
 
 export interface TimelineRowActivityState {

@@ -554,4 +554,23 @@ describe("server model preferences", () => {
     expect(encodeServerSettings(decodeServerSettings(input))).toMatchObject(input);
     expect(decodeServerSettingsPatch(input)).toEqual(input);
   });
+
+  it("defaults the model catalog to empty and allows per-project overrides", () => {
+    expect(DEFAULT_SERVER_SETTINGS.modelCatalog).toEqual({ notes: "", entries: [] });
+    expect(PROJECT_SCOPED_SERVER_SETTING_KEYS).toContain("modelCatalog");
+    const catalog = {
+      notes: "Double-check large diffs.",
+      entries: [
+        {
+          id: "opus",
+          model: "opus-5.5",
+          summary: "Strong frontend taste",
+          useFor: ["UI and UX"],
+          avoidFor: ["AI work"],
+          caveats: "",
+        },
+      ],
+    };
+    expect(decodeServerSettings({ modelCatalog: catalog }).modelCatalog).toEqual(catalog);
+  });
 });

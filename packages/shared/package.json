@@ -67,6 +67,10 @@
       "types": "./src/model.ts",
       "import": "./src/model.ts"
     },
+    "./modelCatalog": {
+      "types": "./src/modelCatalog.ts",
+      "import": "./src/modelCatalog.ts"
+    },
     "./advertisedEndpoint": {
       "types": "./src/advertisedEndpoint.ts",
       "import": "./src/advertisedEndpoint.ts"
@@ -310,6 +314,10 @@
     "./triagePrompt": {
       "types": "./src/triagePrompt.ts",
       "import": "./src/triagePrompt.ts"
+    },
+    "./socraticTutor": {
+      "types": "./src/socraticTutor.ts",
+      "import": "./src/socraticTutor.ts"
     },
     "./pullRequestComposerTrigger": {
       "types": "./src/pullRequestComposerTrigger.ts",

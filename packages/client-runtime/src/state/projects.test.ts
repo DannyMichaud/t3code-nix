@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { isScratchProject } from "./projects.ts";
+import { isScratchProject, isSocraticTutorProject } from "./projects.ts";
 
 describe("isScratchProject", () => {
   it.each([null, undefined])(
@@ -11,4 +11,24 @@ describe("isScratchProject", () => {
       expect(isScratchProject(project, scratchWorkspaceRoot)).toBe(true);
     },
   );
+});
+
+describe("isSocraticTutorProject", () => {
+  it("recognises a loaded Socratic Tutor project by flag or workspace root", () => {
+    expect(
+      isSocraticTutorProject(
+        { workspaceRoot: "/remote/socratic-tutor", isSocraticTutor: true },
+        null,
+      ),
+    ).toBe(true);
+    expect(
+      isSocraticTutorProject(
+        { workspaceRoot: "/home/user/.t3/socratic-tutor" },
+        "/home/user/.t3/socratic-tutor",
+      ),
+    ).toBe(true);
+    expect(
+      isSocraticTutorProject({ workspaceRoot: "/home/user/repo" }, "/home/user/.t3/socratic-tutor"),
+    ).toBe(false);
+  });
 });

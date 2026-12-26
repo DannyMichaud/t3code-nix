@@ -1835,6 +1835,108 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "project-registry-list": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg(
+              "{count, plural, one {Checked active project threads {count} time} other {Checked active project threads {count} times}}",
+              { count },
+            ),
+          )
+        : resolve(
+            msg(
+              "{count, plural, one {Tried to check active project threads {count} time} other {Tried to check active project threads {count} times}}",
+              { count },
+            ),
+          );
+      break;
+    }
+    case "project-registry-update": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg(
+              "{count, plural, one {Updated project thread claim {count} time} other {Updated project thread claim {count} times}}",
+              { count },
+            ),
+          )
+        : resolve(
+            msg(
+              "{count, plural, one {Tried to update project thread claim {count} time} other {Tried to update project thread claim {count} times}}",
+              { count },
+            ),
+          );
+      break;
+    }
+    case "project-registry-clear": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg(
+              "{count, plural, one {Cleared project thread claim {count} time} other {Cleared project thread claim {count} times}}",
+              { count },
+            ),
+          )
+        : resolve(
+            msg(
+              "{count, plural, one {Tried to clear project thread claim {count} time} other {Tried to clear project thread claim {count} times}}",
+              { count },
+            ),
+          );
+      break;
+    }
+    case "project-message-send": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg(
+              "{count, plural, one {Sent {count} project thread message} other {Sent {count} project thread messages}}",
+              { count },
+            ),
+          )
+        : resolve(
+            msg(
+              "{count, plural, one {Tried to send {count} project thread message} other {Tried to send {count} project thread messages}}",
+              { count },
+            ),
+          );
+      break;
+    }
+    case "project-message-read": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg(
+              "{count, plural, one {Read project thread inbox {count} time} other {Read project thread inbox {count} times}}",
+              { count },
+            ),
+          )
+        : resolve(
+            msg(
+              "{count, plural, one {Tried to read project thread inbox {count} time} other {Tried to read project thread inbox {count} times}}",
+              { count },
+            ),
+          );
+      break;
+    }
+    case "project-message-ack": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg(
+              "{count, plural, one {Acknowledged project thread messages {count} time} other {Acknowledged project thread messages {count} times}}",
+              { count },
+            ),
+          )
+        : resolve(
+            msg(
+              "{count, plural, one {Tried to acknowledge project thread messages {count} time} other {Tried to acknowledge project thread messages {count} times}}",
+              { count },
+            ),
+          );
+      break;
+    }
   }
   return { label, failedCount };
 }

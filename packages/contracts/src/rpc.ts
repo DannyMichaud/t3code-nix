@@ -297,6 +297,9 @@ import {
   ProjectCreateFromThreadInput,
   ProjectCreateFromThreadResult,
   ProjectEnsureScratchResult,
+  ProjectEnsureSocraticTutorResult,
+  SocraticTutorExportObsidianInput,
+  SocraticTutorExportObsidianResult,
   ProjectListEntriesError,
   ProjectListEntriesInput,
   ProjectListEntriesResult,
@@ -489,6 +492,11 @@ import {
 } from "./sourceControl.ts";
 import { VcsError } from "./vcs.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
+import {
+  ProjectCoordinationRpcError,
+  ProjectCoordinationSnapshot,
+  ProjectCoordinationSnapshotInput,
+} from "./projectCoordination.ts";
 
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
@@ -499,8 +507,11 @@ export const WS_METHODS = {
   projectsWriteFile: "projects.writeFile",
   projectsMutate: "projects.mutate",
   projectsEnsureScratch: "projects.ensureScratch",
+  projectsEnsureSocraticTutor: "projects.ensureSocraticTutor",
+  socraticTutorExportObsidian: "socraticTutor.exportObsidian",
   projectsCreateNew: "projects.createNew",
   projectsCreateFromThread: "projects.createFromThread",
+  projectsCoordinationSnapshot: "projects.coordination.snapshot",
 
   shellOpenInEditor: "shell.openInEditor",
 
@@ -1691,6 +1702,18 @@ const WsProjectsEnsureScratchRpc = Rpc.make(WS_METHODS.projectsEnsureScratch, {
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
 });
 
+const WsProjectsEnsureSocraticTutorRpc = Rpc.make(WS_METHODS.projectsEnsureSocraticTutor, {
+  payload: Schema.Struct({}),
+  success: ProjectEnsureSocraticTutorResult,
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsSocraticTutorExportObsidianRpc = Rpc.make(WS_METHODS.socraticTutorExportObsidian, {
+  payload: SocraticTutorExportObsidianInput,
+  success: SocraticTutorExportObsidianResult,
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsCreateNewRpc = Rpc.make(WS_METHODS.projectsCreateNew, {
   payload: ProjectCreateNewInput,
   success: ProjectCreateNewResult,
@@ -1701,6 +1724,12 @@ const WsProjectsCreateFromThreadRpc = Rpc.make(WS_METHODS.projectsCreateFromThre
   payload: ProjectCreateFromThreadInput,
   success: ProjectCreateFromThreadResult,
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsProjectsCoordinationSnapshotRpc = Rpc.make(WS_METHODS.projectsCoordinationSnapshot, {
+  payload: ProjectCoordinationSnapshotInput,
+  success: ProjectCoordinationSnapshot,
+  error: Schema.Union([ProjectCoordinationRpcError, EnvironmentAuthorizationError]),
 });
 
 const WsShellOpenInEditorRpc = Rpc.make(WS_METHODS.shellOpenInEditor, {
@@ -2656,8 +2685,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsSearchContentsRpc,
   WsProjectsSearchEntriesRpc,
   WsProjectsEnsureScratchRpc,
+  WsProjectsEnsureSocraticTutorRpc,
+  WsSocraticTutorExportObsidianRpc,
   WsProjectsCreateNewRpc,
   WsProjectsCreateFromThreadRpc,
+  WsProjectsCoordinationSnapshotRpc,
   WsProjectsWriteFileRpc,
   WsProjectsMutateRpc,
   WsShellOpenInEditorRpc,

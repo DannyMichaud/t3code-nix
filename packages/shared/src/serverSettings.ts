@@ -395,6 +395,7 @@ export function applyServerSettingsPatch(
     setModelsHidden,
     setProviderModelOrder,
     providerModelPreferences,
+    modelCatalog: modelCatalogPatch,
     automaticGitFetchInterval,
     providerHealthRefreshInterval,
     backgroundActivityProfile,
@@ -506,6 +507,7 @@ export function applyServerSettingsPatch(
     ...next,
     favorites,
     providerModelPreferences: nextModelPreferences,
+    ...(modelCatalogPatch !== undefined ? { modelCatalog: modelCatalogPatch } : {}),
     ...(worktreeCleanupPatch === undefined
       ? {}
       : {

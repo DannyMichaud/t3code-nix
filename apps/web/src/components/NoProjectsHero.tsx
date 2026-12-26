@@ -1,10 +1,11 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { T, useGT } from "gt-react";
-import { MessageSquareDashedIcon, PlusIcon } from "lucide-react";
+import { GraduationCapIcon, MessageSquareDashedIcon, PlusIcon } from "lucide-react";
 
 import { openCommandPalette } from "../commandPaletteBus";
 import { isElectron } from "../env";
 import { useScratchProject } from "../hooks/useScratchProject";
+import { useSocraticTutorProject } from "../hooks/useSocraticTutorProject";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { Button } from "./ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
@@ -16,7 +17,9 @@ export function NoProjectsHero() {
   const contentArea = workspaceAreaProps("home", 1, gt("Home"));
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const { scratchEnvironmentId, startScratchThread } = useScratchProject();
+  const { socraticTutorEnvironmentId, startSocraticTutorThread } = useSocraticTutorProject();
   const scratchTargetEnvironmentId = scratchEnvironmentId(primaryEnvironmentId);
+  const socraticTutorTargetEnvironmentId = socraticTutorEnvironmentId(primaryEnvironmentId);
 
   return (
     <SidebarInset
@@ -38,7 +41,7 @@ export function NoProjectsHero() {
                   ? gt("Add a project to start your first thread.")
                   : gt("Add a project, or start without one.")}
               </EmptyDescription>
-              <div className="mt-6 flex justify-center gap-2">
+              <div className="mt-6 flex flex-wrap justify-center gap-2">
                 <Button size="sm" onClick={() => openCommandPalette({ open: "add-project" })}>
                   <PlusIcon className="size-4" />
                   <T>Add project</T>
@@ -51,6 +54,16 @@ export function NoProjectsHero() {
                   >
                     <MessageSquareDashedIcon className="size-4" />
                     <T>Start without a project</T>
+                  </Button>
+                )}
+                {socraticTutorTargetEnvironmentId === null ? null : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void startSocraticTutorThread(socraticTutorTargetEnvironmentId)}
+                  >
+                    <GraduationCapIcon className="size-4" />
+                    <T>Socratic Tutor</T>
                   </Button>
                 )}
               </div>

@@ -14,6 +14,7 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { lazy, Suspense } from "react";
 import { LinkedThreadPane } from "./LinkedThreadPane";
 import SideThreadPane from "./SideThreadPane";
+import { SocraticMasteryPanel } from "./SocraticMasteryPanel";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
 import type { ShortcutMatchContext } from "../../keybindings";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
@@ -86,6 +87,7 @@ export function RightPanelSurfaceContent(props: {
   readonly issuesSupported: boolean;
   readonly files: RightPanelFileProps;
   readonly sideChatParentPanel: SideChatParentPanel;
+  readonly threadTitle?: string | undefined;
 }) {
   const { surface, threadRef, visible, onCloseSurface } = props;
   const gt = useGT();
@@ -124,6 +126,14 @@ export function RightPanelSurfaceContent(props: {
             visible={visible}
           />
         </Suspense>
+      );
+    case "mastery":
+      return (
+        <SocraticMasteryPanel
+          key={scopedThreadKey(threadRef)}
+          threadRef={threadRef}
+          threadTitle={props.threadTitle ?? ""}
+        />
       );
     case "pull-request": {
       const pullRequest = props.pullRequest;

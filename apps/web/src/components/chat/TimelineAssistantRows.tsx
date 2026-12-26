@@ -1,4 +1,5 @@
 import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/assistantInsights";
+import { stripAsciiSkillMap } from "@t3tools/shared/socraticTutor";
 import { MessageId, type TurnItemId } from "@t3tools/contracts";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import { agentWorkingDirectories } from "@t3tools/client-runtime/workspace-basename-lookup";
@@ -6,7 +7,7 @@ import { T, useGT, useMessages } from "gt-react";
 import { use, useState } from "react";
 import { type ChatMessage } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
-import { GitForkIcon, ReplyIcon } from "lucide-react";
+import { GaugeIcon, GitForkIcon, ReplyIcon } from "lucide-react";
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
 import { responseContextRecord } from "~/lib/composerContextRecords";
 import { Button } from "../ui/button";
@@ -34,8 +35,13 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
     row.projectedItem?.item.id,
   );
   const text = liveText ?? row.message.text;
-  const messageText =
+  const rawMessageText =
     text || (row.message.streaming || row.suppressEmptyResponse ? "" : gt("(empty response)"));
+  const strippedResult =
+    ctx.stripSocraticSkillMap === true && rawMessageText
+      ? stripAsciiSkillMap(rawMessageText)
+      : { text: rawMessageText, stripped: false };
+  const messageText = strippedResult.text;
 
   return (
     <>
@@ -52,6 +58,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             <ChatMarkdown
               text={messageText}
               renderInsights
+              forceMath={ctx.socraticTutorMode}
               cwd={ctx.markdownCwd}
               agentDirectories={() =>
                 ctx.threadRef && row.projectedItem
@@ -70,6 +77,19 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             />
           </AssistantCitationSource>
         </div>
+        {strippedResult.stripped ? (
+          <div className="mt-1.5 flex">
+            <SharedTooltipTrigger
+              render={
+                <span className="inline-flex items-center gap-1 rounded-full border border-border/65 bg-muted/40 px-2 py-0.5 text-2xs text-muted-foreground" />
+              }
+              label={gt("Shown in the Mastery panel")}
+            >
+              <GaugeIcon className="size-3 text-warning" />
+              <T>Skill map updated</T>
+            </SharedTooltipTrigger>
+          </div>
+        ) : null}
         {!row.showAssistantMeta && row.projectedItem?.item.status === "interrupted" ? (
           <div className="mt-1.5 flex">
             <AssistantStatusBadge status="interrupted" />

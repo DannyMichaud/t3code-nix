@@ -14,6 +14,7 @@ import {
   GRUVBOX_THEME,
   IRIS_THEME,
   OCEAN_THEME,
+  OPENSTARS_THEME,
   T3_CHAT_THEME,
   T3_CODE_LIGHT_THEME_COLORS,
   T3_CODE_DARK_THEME_COLORS,
@@ -43,6 +44,7 @@ export {
   GRUVBOX_THEME,
   IRIS_THEME,
   OCEAN_THEME,
+  OPENSTARS_THEME,
   T3_CHAT_THEME,
   THEME_COLOR_ROLES,
 };
@@ -54,6 +56,7 @@ const OCEAN_THEME_ID = "ocean" as const;
 const EMBER_THEME_ID = "ember" as const;
 const IRIS_THEME_ID = "iris" as const;
 export const GRUVBOX_THEME_ID = "gruvbox" as const;
+export const OPENSTARS_THEME_ID = "openstars" as const;
 export const THEME_FILE_VERSION = 1 as const;
 export const CUSTOM_THEMES_STORAGE_KEY = "t3code:themes:v1";
 export const THEME_FOLLOW_SYSTEM_STORAGE_KEY = "t3code:theme-follow-system";
@@ -1241,6 +1244,7 @@ export function updateThemeColorFamily(
 const BUILT_IN_THEME_DEFINITIONS: ReadonlyArray<ThemeDefinition> = [
   ...BUILT_IN_THEMES,
   GRUVBOX_THEME,
+  OPENSTARS_THEME,
 ];
 
 export function getThemeDefinition(theme: ThemePreference): ThemeDefinition | null {

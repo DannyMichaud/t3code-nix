@@ -3,6 +3,8 @@ import { msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import { isClearComposerCommand, parseSideChatCommand } from "@t3tools/shared/composerTrigger";
+import { buildSocraticStartPrompt } from "@t3tools/shared/socraticTutor";
+import { useSocraticTutorStore } from "~/socraticTutorStore";
 import { readWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
 import { armFreshSession, disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
 import {
@@ -216,6 +218,7 @@ interface ComposerSendInput {
   readonly activeThreadBranch: string | null;
   readonly activeProject: EnvironmentProject | null;
   readonly activeProjectIsScratch: boolean;
+  readonly activeProjectIsSocraticTutor?: boolean | undefined;
   readonly activeProjectDefaultModelSelection: ModelSelection | null;
   readonly activeMessageCount: number;
   readonly isServerThread: boolean;
@@ -319,6 +322,7 @@ export function useComposerSend(input: ComposerSendInput) {
     activeThreadBranch,
     activeProject,
     activeProjectIsScratch,
+    activeProjectIsSocraticTutor = false,
     activeProjectDefaultModelSelection,
     activeMessageCount,
     isServerThread,
@@ -825,7 +829,18 @@ export function useComposerSend(input: ComposerSendInput) {
       : promptAtSend;
     const replyTo =
       useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
-    const promptForSend = withReplyReference(draftPrompt, replyTo);
+    const promptWithReply = withReplyReference(draftPrompt, replyTo);
+    const socraticTargetMastery = useSocraticTutorStore.getState().targetMastery;
+    const promptForSend =
+      activeProjectIsSocraticTutor &&
+      isLocalDraftThread &&
+      !directAnnotation &&
+      !promptWithReply.includes("Target full mastery (5/5 on every subskill)")
+        ? buildSocraticStartPrompt({
+            prompt: promptWithReply,
+            targetMastery: socraticTargetMastery,
+          })
+        : promptWithReply;
     if (warnStrandedThreadContext(promptForSend, composerThreadContexts)) return;
     if (queuedRunEdit.isEditing) {
       // A queued message stays in its thread, so saving `/side` would send it to main.

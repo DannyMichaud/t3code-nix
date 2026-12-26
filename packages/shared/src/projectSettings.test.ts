@@ -459,3 +459,49 @@ it("keeps project speech vocabulary on its originating project and clears it to 
   });
   expect(resolveProjectSettings(restored, projectId).settings.speechProjectCustomWords).toEqual([]);
 });
+
+it("inherits the global model catalog and supports per-project overrides", () => {
+  const globalCatalog = {
+    notes: "Global routing notes",
+    entries: [
+      {
+        id: "astra",
+        model: "astra",
+        summary: "Highest raw capability",
+        useFor: [],
+        avoidFor: [],
+        caveats: "Overengineers; review carefully.",
+      },
+    ],
+  };
+  const projectCatalog = {
+    notes: "Project routing notes",
+    entries: [
+      {
+        id: "opus",
+        model: "opus-5.5",
+        summary: "Great for stylized 2D and 3D",
+        useFor: ["UI and UX"],
+        avoidFor: ["AI work"],
+        caveats: "",
+      },
+    ],
+  };
+  const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+    modelCatalog: globalCatalog,
+    projectSettingsOverrides: { [projectId]: { modelCatalog: projectCatalog } },
+  });
+  expect(resolveProjectSettings(settings, projectId).settings.modelCatalog).toEqual(projectCatalog);
+  expect(resolveProjectSettings(settings, projectId).sources.modelCatalog).toBe("project");
+  expect(resolveProjectSettings(settings, otherProjectId).settings.modelCatalog).toEqual(
+    globalCatalog,
+  );
+  expect(resolveProjectSettings(settings, otherProjectId).sources.modelCatalog).toBe("environment");
+
+  const cleared = clearProjectSettingsOverrides(settings, projectId, ["modelCatalog"]);
+  const restored = applyServerSettingsPatch(settings, {
+    projectSettingsOverrides: { [projectId]: cleared },
+  });
+  expect(resolveProjectSettings(restored, projectId).settings.modelCatalog).toEqual(globalCatalog);
+  expect(resolveProjectSettings(restored, projectId).sources.modelCatalog).toBe("environment");
+});

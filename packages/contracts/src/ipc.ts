@@ -1117,6 +1117,14 @@ export interface DesktopBridge {
   getPathForFile: (file: File) => string;
   getClientPlatform: () => string;
   restartAudioService?: () => Promise<boolean>;
+  captureScreenBehindWindow?: () => Promise<{
+    readonly base64: string;
+    readonly mimeType: "image/jpeg";
+    readonly dataUrl: string;
+    readonly width: number;
+    readonly height: number;
+    readonly windowContext: ReadonlyArray<{ readonly appId: string; readonly title: string }>;
+  }>;
   setNotificationBadge: (badge: { count: number; image: string | null }) => Promise<void>;
   onNotificationBadgeClear: (listener: () => void) => () => void;
   onTrackpadScrollBegin: (listener: () => void) => () => void;

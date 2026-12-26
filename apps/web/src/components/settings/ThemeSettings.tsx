@@ -28,6 +28,7 @@ import {
   GRUVBOX_THEME,
   IRIS_THEME,
   OCEAN_THEME,
+  OPENSTARS_THEME,
 } from "../../themePalette";
 import {
   AlertDialog,
@@ -63,6 +64,7 @@ const MAINTAINER_THEMES: ReadonlyArray<ThemeDefinition> = [
   EMBER_THEME,
   IRIS_THEME,
   GRUVBOX_THEME,
+  OPENSTARS_THEME,
 ];
 
 function collectionVariantLabels(themes: ReadonlyArray<ThemeDefinition>): ReadonlyArray<string> {

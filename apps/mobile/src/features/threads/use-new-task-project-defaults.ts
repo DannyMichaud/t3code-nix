@@ -1,5 +1,5 @@
 import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { isScratchProject, isSocraticTutorProject } from "@t3tools/client-runtime/state/projects";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ProjectReadFileResult } from "@t3tools/contracts";
 import { DEFAULT_SERVER_SETTINGS, T3_PROJECT_FILE_NAME } from "@t3tools/contracts";
@@ -23,7 +23,9 @@ import { environmentSession } from "../../state/session";
 export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   const serverConfig = useEnvironmentServerConfig(project?.environmentId ?? null);
   const isScratch =
-    project !== null && isScratchProject(project, serverConfig?.scratchWorkspaceRoot);
+    project !== null &&
+    (isScratchProject(project, serverConfig?.scratchWorkspaceRoot) ||
+      isSocraticTutorProject(project, serverConfig?.socraticTutorWorkspaceRoot));
   const hasWorkspace = project !== null && project.workspaceRoot !== "";
   const fileAccessSession = useEnvironmentQuery(
     hasWorkspace ? environmentSession.sessionStateAtom(project.environmentId) : null,

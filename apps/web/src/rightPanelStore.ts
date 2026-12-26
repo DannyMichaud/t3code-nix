@@ -24,6 +24,7 @@ const RIGHT_PANEL_KINDS = [
   "diff",
   "files",
   "file",
+  "mastery",
   "preview",
   "device",
   "terminal",
@@ -57,6 +58,7 @@ export type RightPanelSurface =
       splitDirection?: "horizontal" | "vertical";
     }
   | { id: "diff"; kind: "diff" }
+  | { id: "mastery"; kind: "mastery" }
   | {
       id: "files";
       kind: "files";
@@ -190,6 +192,8 @@ interface RightPanelStoreState {
       "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread"
     >,
   ) => void;
+  /** Opens Mastery automatically once for a Socratic Tutor thread unless the user already interacted. */
+  openMasteryAuto: (ref: ScopedThreadRef) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
   openThread: (ref: ScopedThreadRef, threadId: ThreadId) => void;
   openLinkedThread: (ref: ScopedThreadRef, target: LinkedThreadTarget) => void;
@@ -293,6 +297,8 @@ const singletonSurface = (
   switch (kind) {
     case "diff":
       return { id: "diff", kind };
+    case "mastery":
+      return { id: "mastery", kind };
     case "files":
       return { id: "files", kind };
     case "pull-requests":
@@ -849,6 +855,16 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             return upsertSurface(current, singletonSurface(kind));
           }),
         ),
+      openMasteryAuto: (ref) =>
+        set((state) => {
+          const threadKey = scopedThreadKey(ref);
+          if ((state.userActionRevisionByThreadKey[threadKey] ?? 0) > 0) return state;
+          const current = selectThreadRightPanelState(state.byThreadKey, ref);
+          if (current.surfaces.length > 0) return state;
+          return automaticUpdate(state, threadKey, (thread) =>
+            upsertSurface(thread, singletonSurface("mastery")),
+          );
+        }),
       openDevice: (ref, target, automatic = false) =>
         set((state) =>
           (automatic ? automaticUpdate : userAction)(state, scopedThreadKey(ref), (current) => {

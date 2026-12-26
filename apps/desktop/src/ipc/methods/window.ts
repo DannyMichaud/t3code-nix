@@ -41,6 +41,7 @@ import * as DesktopWslBackend from "../../wsl/DesktopWslBackend.ts";
 import * as DesktopWslEnvironment from "../../wsl/DesktopWslEnvironment.ts";
 import * as ElectronApp from "../../electron/ElectronApp.ts";
 import * as ElectronAudio from "../../electron/ElectronAudio.ts";
+import * as ElectronScreenCapture from "../../electron/ElectronScreenCapture.ts";
 import * as ElectronDialog from "../../electron/ElectronDialog.ts";
 import * as ElectronMenu from "../../electron/ElectronMenu.ts";
 import * as ElectronShell from "../../electron/ElectronShell.ts";
@@ -625,4 +626,15 @@ export const restartAudioService = DesktopIpc.makeIpcMethod({
   payload: Schema.Void,
   result: Schema.Boolean,
   handler: ElectronAudio.restart,
+});
+
+export const captureScreenBehindWindow = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.CAPTURE_SCREEN_BEHIND_WINDOW_CHANNEL,
+  payload: Schema.Void,
+  result: ElectronScreenCapture.CapturedScreenSchema,
+  handler: Effect.fn("desktop.ipc.window.captureScreenBehindWindow")(function* () {
+    const electronWindow = yield* ElectronWindow.ElectronWindow;
+    const owner = yield* electronWindow.focusedMainOrFirst;
+    return yield* ElectronScreenCapture.captureBehindWindow(Option.getOrUndefined(owner));
+  }),
 });

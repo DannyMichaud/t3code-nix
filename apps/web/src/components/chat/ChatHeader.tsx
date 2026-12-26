@@ -12,7 +12,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { T, useGT, Var } from "gt-react";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, GraduationCapIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -23,6 +23,7 @@ import {
 } from "react";
 import { isTrailingDoubleClick } from "../Sidebar.logic";
 import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { toastManager } from "../ui/toast";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
@@ -59,6 +60,8 @@ interface ChatHeaderProps {
   onNewThreadInProject: () => void;
   onOpenProjectSettings?: (() => void) | undefined;
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
+  socraticMasteryPercent?: number | null | undefined;
+  onToggleMastery?: (() => void) | undefined;
 }
 
 function resolveRenameCommit(input: {
@@ -84,9 +87,15 @@ export const ChatHeader = memo(function ChatHeader({
   onNewThreadInProject,
   onOpenProjectSettings,
   onFindInThread,
+  socraticMasteryPercent,
+  onToggleMastery,
 }: ChatHeaderProps) {
   const gt = useGT();
-  const activeProjectName = activeProject?.isScratch ? gt("No project") : activeProject?.title;
+  const activeProjectName = activeProject?.isScratch
+    ? gt("No project")
+    : activeProject?.isSocraticTutor
+      ? gt("Socratic Tutor")
+      : activeProject?.title;
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const interfaceFont = useClientSettings((settings) => settings.fontFamilySans);
   const breadcrumbContainerRef = useRef<HTMLDivElement>(null);
@@ -409,6 +418,22 @@ export const ChatHeader = memo(function ChatHeader({
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
+      {isServerThread && onToggleMastery ? (
+        <div className="mr-1 shrink-0 [-webkit-app-region:no-drag]">
+          <Button type="button" size="xs" variant="outline" onClick={onToggleMastery}>
+            <GraduationCapIcon className="size-3.5 text-warning" />
+            <span>
+              {socraticMasteryPercent != null && socraticMasteryPercent > 0 ? (
+                <T>
+                  Mastery <Var>{socraticMasteryPercent}</Var>%
+                </T>
+              ) : (
+                <T>Mastery</T>
+              )}
+            </span>
+          </Button>
+        </div>
+      ) : null}
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
     </div>
   );

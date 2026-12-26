@@ -50,6 +50,7 @@ import {
   FileDiff,
   Files,
   Globe2,
+  GraduationCap,
   MessagesSquare,
   Plus,
   TerminalSquare,
@@ -158,6 +159,8 @@ export interface RightPanelTabsProps {
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
   onAddDevice: () => void;
+  /** Absent outside Socratic Tutor threads. */
+  onAddMastery?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   browserAvailable: boolean;
@@ -167,6 +170,7 @@ export interface RightPanelTabsProps {
   pullRequestAvailable: boolean;
   pullRequestsAvailable: boolean;
   deviceAvailable: boolean;
+  masteryAvailable?: boolean;
   sideChatAvailable?: boolean;
   /** Overrides the default reason while side chats are available but cannot start. */
   sideChatDisabledReason?: string | null;
@@ -196,6 +200,7 @@ const SURFACE_DISABLED_REASONS = {
   pullRequest: msg("This thread's branch has no pull request yet."),
   pullRequests: msg("This thread has no linked items."),
   device: msg("Devices are only available from a thread."),
+  mastery: msg("Mastery is only available in Socratic Tutor threads."),
   sideChat: msg("Side chats start after the first message."),
 } as const;
 
@@ -221,6 +226,7 @@ const SURFACE_UNAVAILABLE_HINTS = {
   pullRequest: msg("No pull request on this branch yet."),
   pullRequests: msg("No linked items available."),
   device: msg("Available from a thread."),
+  mastery: msg("Available in Socratic Tutor threads."),
   sideChat: msg("Available after the first message."),
 } as const;
 
@@ -339,6 +345,7 @@ function RightPanelEmptyState(props: {
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
   onAddDevice: () => void;
+  onAddMastery?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   browserAvailable: boolean;
@@ -348,6 +355,7 @@ function RightPanelEmptyState(props: {
   pullRequestAvailable: boolean;
   pullRequestsAvailable: boolean;
   deviceAvailable: boolean;
+  masteryAvailable: boolean;
   sideChatAvailable: boolean;
   sideChatDisabledReason: string | null;
 }) {
@@ -380,6 +388,18 @@ function RightPanelEmptyState(props: {
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.files),
       onClick: props.onAddFiles,
     },
+    ...(props.onAddMastery
+      ? [
+          {
+            label: msg("Mastery"),
+            icon: GraduationCap,
+            shortcut: "M",
+            available: props.masteryAvailable,
+            disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.mastery),
+            onClick: props.onAddMastery,
+          },
+        ]
+      : []),
     {
       label: msg("Diff"),
       icon: FileDiff,
@@ -598,6 +618,8 @@ function surfaceTitle(
   switch (surface.kind) {
     case "diff":
       return resolve(msg("Diff"));
+    case "mastery":
+      return resolve(msg("Mastery"));
     case "files":
       return resolve(msg("Files"));
     case "file":
@@ -691,6 +713,8 @@ function SurfaceIcon({
       return <PreviewFavicon capturedUrl={previewCapturedUrl} url={previewUrl} />;
     case "diff":
       return <FileDiff className="size-3 shrink-0" />;
+    case "mastery":
+      return <GraduationCap className="size-3 shrink-0 text-warning" />;
     case "files":
       return <Files className="size-3 shrink-0" />;
     case "file":
@@ -1181,6 +1205,18 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
       disabledReason: messages(SURFACE_DISABLED_REASONS.files),
       onClick: props.onAddFiles,
     },
+    ...(props.onAddMastery
+      ? [
+          {
+            label: msg("Mastery"),
+            icon: GraduationCap,
+            shortcut: "M",
+            available: props.masteryAvailable === true,
+            disabledReason: messages(SURFACE_DISABLED_REASONS.mastery),
+            onClick: props.onAddMastery,
+          },
+        ]
+      : []),
     {
       label: msg("Diff"),
       icon: FileDiff,
@@ -1687,6 +1723,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             onAddPullRequest={props.onAddPullRequest}
             onAddPullRequests={props.onAddPullRequests}
             onAddDevice={props.onAddDevice}
+            onAddMastery={props.onAddMastery}
             onAddSideChat={props.onAddSideChat}
             browserAvailable={props.browserAvailable}
             terminalAvailable={props.terminalAvailable}
@@ -1695,6 +1732,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             pullRequestAvailable={props.pullRequestAvailable}
             pullRequestsAvailable={props.pullRequestsAvailable}
             deviceAvailable={props.deviceAvailable}
+            masteryAvailable={props.masteryAvailable === true}
             sideChatAvailable={props.sideChatAvailable === true}
             sideChatDisabledReason={props.sideChatDisabledReason ?? null}
           />

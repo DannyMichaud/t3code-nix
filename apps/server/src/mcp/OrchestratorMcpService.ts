@@ -68,6 +68,10 @@ import {
   SECRET_REQUEST_UNSAVED_NOTE,
 } from "@t3tools/contracts";
 import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3tools/shared/model";
+import {
+  hasMatchingModelCatalogEntry,
+  resolveModelCatalogGuidance,
+} from "@t3tools/shared/modelCatalog";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -2847,6 +2851,11 @@ const make = Effect.gen(function* () {
       const settings = yield* serverSettings.getSettings.pipe(
         Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
       );
+      const effectiveSettings = resolveProjectSettings(
+        settings,
+        parent?.thread.projectId ?? null,
+      ).settings;
+      const modelCatalog = effectiveSettings.modelCatalog;
       const inherited = parent?.thread.modelSelection;
       const searchTerms = input.search?.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
       return {
@@ -2863,6 +2872,9 @@ const make = Effect.gen(function* () {
           ) ?? [],
         runtimeMode: limits.runtimeMode,
         interactionMode: limits.interactionMode,
+        ...(modelCatalog.notes.trim().length === 0
+          ? {}
+          : { orchestrationNotes: modelCatalog.notes.trim() }),
         providers: providers.map((provider) => {
           // Snapshots list instances any project enables; delegate_task checks the caller's project.
           const enabledForCaller =
@@ -2886,7 +2898,8 @@ const make = Effect.gen(function* () {
               (settings.favorites ?? []).some(
                 (favorite) =>
                   favorite.provider === provider.instanceId && favorite.model === model.slug,
-              ),
+              ) ||
+              hasMatchingModelCatalogEntry(modelCatalog, provider.instanceId, model),
           });
           return {
             providerInstanceId: provider.instanceId,
@@ -2894,12 +2907,18 @@ const make = Effect.gen(function* () {
             displayName: provider.displayName ?? null,
             models: listed.map((model) => {
               const options = model.capabilities?.optionDescriptors ?? [];
+              const guidance = resolveModelCatalogGuidance(
+                modelCatalog,
+                provider.instanceId,
+                model,
+              );
               return {
                 id: model.slug,
                 ...(model.name.toLowerCase() === model.slug.toLowerCase()
                   ? {}
                   : { label: model.name }),
                 ...(options.length === 0 ? {} : { options: options.map(capabilityModelOption) }),
+                ...(guidance === undefined ? {} : { guidance }),
               };
             }),
             ...(omitted === 0 ? {} : { omittedModels: omitted }),

@@ -72,4 +72,20 @@ describe("DesktopEnvironment", () => {
       assert.equal(production.stateDir, "/Users/alice/.t3/userdata");
     }),
   );
+
+  it.effect("allows overriding Clerk token storage directory independently of T3CODE_HOME", () =>
+    Effect.gen(function* () {
+      const defaultEnv = yield* makeEnvironment({}, { T3CODE_HOME: "/Users/alice/.t3-openstars" });
+      const sharedEnv = yield* makeEnvironment(
+        {},
+        {
+          T3CODE_HOME: "/Users/alice/.t3-openstars",
+          T3CODE_CLERK_STORAGE_DIR: "/Users/alice/.t3/userdata/clerk",
+        },
+      );
+
+      assert.equal(defaultEnv.clerkStorageDir, "/Users/alice/.t3-openstars/userdata/clerk");
+      assert.equal(sharedEnv.clerkStorageDir, "/Users/alice/.t3/userdata/clerk");
+    }),
+  );
 });

@@ -347,6 +347,8 @@ interface MessagesTimelineProps {
   findQuery?: string;
   activeFindMatch?: ThreadFindMatch | null;
   findNavigationId?: number;
+  socraticTutorMode?: boolean | undefined;
+  stripSocraticSkillMap?: boolean | undefined;
 }
 
 export function MessagesTimeline(props: MessagesTimelineProps) {
@@ -395,6 +397,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
   findQuery = "",
   activeFindMatch = null,
   findNavigationId = 0,
+  socraticTutorMode = false,
+  stripSocraticSkillMap = false,
   latestRun,
   usageLimitRunId = null,
   announcedRun = null,
@@ -1185,6 +1189,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onWorktreeSetupWorkLocally: onWorktreeSetupWorkLocally ?? null,
     onOpenWorktreeSetupTerminal: onOpenWorktreeSetupTerminal ?? null,
     workGroupViewState,
+    socraticTutorMode,
+    stripSocraticSkillMap,
   };
   const compactionAwaitingRow =
     isCompacting &&

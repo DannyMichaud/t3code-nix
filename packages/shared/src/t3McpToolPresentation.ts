@@ -50,6 +50,12 @@ export type T3McpToolSummaryAction =
   | "project-update"
   | "project-delete"
   | "project-clone"
+  | "project-registry-list"
+  | "project-registry-update"
+  | "project-registry-clear"
+  | "project-message-send"
+  | "project-message-read"
+  | "project-message-ack"
   | "environment-read"
   | "environment-links"
   | "environment-link"
@@ -249,6 +255,38 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     "worktree-handoff",
   ),
   t3_worktree_status: tool(["Get", "Getting", "Got", "thread worktree status"], "worktree-status"),
+  t3_project_registry: tool(
+    ["Check", "Checking", "Checked", "active project threads"],
+    "project-registry-list",
+  ),
+  t3_project_registry_list: tool(
+    ["List", "Listing", "Listed", "active project threads"],
+    "project-registry-list",
+  ),
+  t3_project_registry_update: tool(
+    ["Update", "Updating", "Updated", "project thread claim"],
+    "project-registry-update",
+  ),
+  t3_project_registry_clear: tool(
+    ["Clear", "Clearing", "Cleared", "project thread claim"],
+    "project-registry-clear",
+  ),
+  t3_project_message: tool(
+    ["Use", "Using", "Used", "project thread inbox"],
+    "project-message-read",
+  ),
+  t3_project_message_send: tool(
+    ["Send", "Sending", "Sent", "a project thread message"],
+    "project-message-send",
+  ),
+  t3_project_message_read: tool(
+    ["Read", "Reading", "Read", "project thread inbox"],
+    "project-message-read",
+  ),
+  t3_project_message_ack: tool(
+    ["Acknowledge", "Acknowledging", "Acknowledged", "project thread messages"],
+    "project-message-ack",
+  ),
   preview_status: tool(["Get", "Getting", "Got", "preview browser status"], "browser", "browser"),
   preview_open: tool(
     ["Open", "Opening", "Opened", "a page in the preview browser"],
@@ -513,6 +551,8 @@ const ACTION_TOOLS: Readonly<Record<string, (action: string) => string | undefin
   preview_act: (action) => `preview_${action}`,
   t3_queue: (action) => `t3_queue_${action}`,
   t3_pending_request: (action) => `t3_pending_request_${action}`,
+  t3_project_registry: (action) => `t3_project_registry_${action}`,
+  t3_project_message: (action) => `t3_project_message_${action}`,
   t3_thread_transfer: (action) =>
     ({ fork: "t3_thread_fork", merge_back: "t3_thread_merge_back", status: "t3_thread_transfers" })[
       action

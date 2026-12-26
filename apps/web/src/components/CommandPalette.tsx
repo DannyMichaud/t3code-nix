@@ -72,6 +72,7 @@ import {
   FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
+  GraduationCapIcon,
   MessageSquareDashedIcon,
   LinkIcon,
   MessageSquareIcon,
@@ -134,6 +135,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { useScratchProject } from "../hooks/useScratchProject";
+import { useSocraticTutorProject } from "../hooks/useSocraticTutorProject";
 import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
 import { useStartTriage } from "../hooks/useStartTriage";
 import { pickTriageEnvironment } from "../lib/triageTarget";
@@ -170,6 +172,7 @@ import {
   isExplicitRelativeProjectPath,
   isFilesystemBrowseQuery,
   isScratchProject,
+  isSocraticTutorProject,
   isUnsupportedWindowsProjectPath,
   resolveProjectPathForDispatch,
 } from "@t3tools/client-runtime/state/projects";
@@ -333,6 +336,7 @@ function openIntentView(
 }
 
 const NEW_THREAD_NO_PROJECT_VALUE = "new-thread-in:no-project";
+const NEW_THREAD_SOCRATIC_TUTOR_VALUE = "new-thread-in:socratic-tutor";
 
 export function CommandPalette({ children }: { children: ReactNode }) {
   useCommandPaletteMount();
@@ -492,6 +496,8 @@ function OpenCommandPaletteDialog(props: {
     label: "project unarchive",
   });
   const { scratchEnvironmentId, scratchWorkspaceRootFor, startScratchThread } = useScratchProject();
+  const { socraticTutorEnvironmentId, socraticTutorWorkspaceRootFor, startSocraticTutorThread } =
+    useSocraticTutorProject();
   const startTriage = useStartTriage();
   const lookupRepository = useAtomQueryRunner(sourceControlEnvironment.repository, {
     reportFailure: false,
@@ -925,12 +931,16 @@ function OpenCommandPaletteDialog(props: {
     (() => {
       const isScratch = (project: CommandPaletteProject) =>
         isScratchProject(project, scratchWorkspaceRootFor(project.environmentId));
+      const isSocraticTutor = (project: CommandPaletteProject) =>
+        isSocraticTutorProject(project, socraticTutorWorkspaceRootFor(project.environmentId));
       const currentEntry =
         currentProjectId === null
           ? undefined
           : projectPickerEntries.find((entry) => entry.isPreferred);
       const projectItems = buildNewThreadInProjectItems({
-        projects: pickerProjects.filter((project) => !isScratch(project)),
+        projects: pickerProjects.filter(
+          (project) => !isScratch(project) && !isSocraticTutor(project),
+        ),
         currentProjectKey: currentEntry
           ? `${currentEntry.targetProject.environmentId}:${currentEntry.targetProject.id}`
           : null,
@@ -954,7 +964,10 @@ function OpenCommandPaletteDialog(props: {
           );
         },
       });
-      if (scratchTargetEnvironmentId === null) return projectItems;
+      const socraticTutorEnvId = socraticTutorEnvironmentId(
+        contextualProjectRef?.environmentId ?? defaultProjectRef?.environmentId ?? null,
+      );
+      if (scratchTargetEnvironmentId === null && socraticTutorEnvId === null) return projectItems;
 
       const noProjectIndex = newThreadNoProjectIndex(
         projectPickerEntries.map(({ group, targetProject, isPreferred }) => ({
@@ -968,15 +981,31 @@ function OpenCommandPaletteDialog(props: {
       );
       return [
         ...projectItems.slice(0, noProjectIndex),
-        {
-          kind: "action" as const,
-          value: NEW_THREAD_NO_PROJECT_VALUE,
-          searchTerms: ["no project", "without project", "none"],
-          title: gt("No project"),
-          icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
-          shortcutCommand: "chat.newWithoutProject" as const,
-          run: () => startScratchThread(scratchTargetEnvironmentId),
-        },
+        ...(scratchTargetEnvironmentId !== null
+          ? [
+              {
+                kind: "action" as const,
+                value: NEW_THREAD_NO_PROJECT_VALUE,
+                searchTerms: ["no project", "without project", "none"],
+                title: gt("No project"),
+                icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
+                shortcutCommand: "chat.newWithoutProject" as const,
+                run: () => startScratchThread(scratchTargetEnvironmentId),
+              },
+            ]
+          : []),
+        ...(socraticTutorEnvId !== null
+          ? [
+              {
+                kind: "action" as const,
+                value: NEW_THREAD_SOCRATIC_TUTOR_VALUE,
+                searchTerms: ["socratic", "tutor", "learn", "study", "teach", "quiz", "drill"],
+                title: gt("Socratic Tutor"),
+                icon: <GraduationCapIcon className={ITEM_ICON_CLASS} />,
+                run: () => startSocraticTutorThread(socraticTutorEnvId),
+              },
+            ]
+          : []),
         ...projectItems.slice(noProjectIndex),
       ];
     })(),
@@ -986,7 +1015,11 @@ function OpenCommandPaletteDialog(props: {
   // Root search suggestions copy these numbers; the picker renumbers its shown rows below.
   const projectJumpItems = new Map(
     enumerateCommandPaletteItems(
-      openingOrderThreadItems.filter((item) => item.value !== NEW_THREAD_NO_PROJECT_VALUE),
+      openingOrderThreadItems.filter(
+        (item) =>
+          item.value !== NEW_THREAD_NO_PROJECT_VALUE &&
+          item.value !== NEW_THREAD_SOCRATIC_TUTOR_VALUE,
+      ),
     ).map((item) => [item.value, item] as const),
   );
   const projectThreadItems = openingOrderThreadItems.map(
@@ -1427,6 +1460,31 @@ function OpenCommandPaletteDialog(props: {
       icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "chat.newWithoutProject",
       run: () => startScratchThread(scratchTargetEnvironmentId),
+    });
+  }
+
+  const socraticTutorTargetEnvironmentId = socraticTutorEnvironmentId(
+    contextualProjectRef?.environmentId ?? defaultProjectRef?.environmentId ?? null,
+  );
+  if (socraticTutorTargetEnvironmentId !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:new-socratic-tutor",
+      searchTerms: [
+        "socratic",
+        "tutor",
+        "learn",
+        "study",
+        "teach",
+        "quiz",
+        "drill",
+        "mastery",
+        "jane street",
+      ],
+      title: gt("New Socratic Tutor thread"),
+      description: gt("Start a structured Socratic tutoring session with a live mastery skill map"),
+      icon: <GraduationCapIcon className={ITEM_ICON_CLASS} />,
+      run: () => startSocraticTutorThread(socraticTutorTargetEnvironmentId),
     });
   }
 
@@ -1981,6 +2039,7 @@ function OpenCommandPaletteDialog(props: {
           (item): item is CommandPaletteActionItem =>
             item.kind === "action" &&
             item.value !== NEW_THREAD_NO_PROJECT_VALUE &&
+            item.value !== NEW_THREAD_SOCRATIC_TUTOR_VALUE &&
             item.value !== addProjectAction.value,
         ),
       ).map((item) => [item.value, item] as const),

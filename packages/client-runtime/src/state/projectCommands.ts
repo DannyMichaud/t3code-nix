@@ -219,6 +219,38 @@ export function createProjectEnvironmentAtoms<R, E>(
       scheduler: projectScheduler,
       concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
     }),
+    openSocraticTutor: createEnvironmentCommand(runtime, {
+      label: "environment-data:projects:open-socratic-tutor",
+      execute: (
+        input: EnvironmentRpcInput<typeof WS_METHODS.projectsEnsureSocraticTutor>,
+        registry,
+        environmentId,
+      ) =>
+        request(WS_METHODS.projectsEnsureSocraticTutor, input).pipe(
+          Effect.flatMap(({ projectId }) =>
+            AtomRegistry.toStream(registry, options.projectAtom({ environmentId, projectId })).pipe(
+              Stream.filter(Predicate.isNotNull),
+              Stream.runHead,
+              Effect.timeoutOption("10 seconds"),
+              Effect.map(Option.flatten),
+              Effect.flatMap(
+                Option.match({
+                  onSome: Effect.succeed,
+                  onNone: () => Effect.fail(new ScratchProjectNotLoadedError({ projectId })),
+                }),
+              ),
+            ),
+          ),
+        ),
+      scheduler: projectScheduler,
+      concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
+    }),
+    exportSocraticTutorObsidian: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:socratic-tutor:export-obsidian",
+      tag: WS_METHODS.socraticTutorExportObsidian,
+      scheduler: projectScheduler,
+      concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
+    }),
     createNew: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:projects:create-new",
       tag: WS_METHODS.projectsCreateNew,

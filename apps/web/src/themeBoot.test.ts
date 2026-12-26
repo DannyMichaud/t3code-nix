@@ -8,6 +8,7 @@ import {
   getThemeColorsForMode,
   GRUVBOX_THEME,
   GRUVBOX_THEME_ID,
+  OPENSTARS_THEME,
   invalidateCustomThemes,
   isKnownThemePreference,
   publishedThemeDefinitions,
@@ -319,6 +320,7 @@ describe("index.html boot script", () => {
       EMBER_THEME,
       IRIS_THEME,
       GRUVBOX_THEME,
+      OPENSTARS_THEME,
     ]) {
       for (const mode of ["light", "dark"] as const) {
         const colors = getThemeColorsForMode(theme, mode);

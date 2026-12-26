@@ -146,6 +146,17 @@ export function isScratchProject(
   );
 }
 
+export function isSocraticTutorProject(
+  project: { readonly workspaceRoot: string; readonly isSocraticTutor?: true },
+  socraticTutorWorkspaceRoot: string | null | undefined,
+): boolean {
+  return (
+    project.isSocraticTutor === true ||
+    (socraticTutorWorkspaceRoot != null &&
+      findProjectByPath([project], socraticTutorWorkspaceRoot) !== undefined)
+  );
+}
+
 export function inferProjectTitleFromPath(value: string): string {
   const normalized = normalizeProjectPathForDispatch(value);
   const absolutePath = splitAbsolutePath(normalized);

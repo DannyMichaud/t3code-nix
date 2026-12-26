@@ -154,4 +154,20 @@ describe("buildRuntimeInstructions", () => {
     assert.include(block, `\n- Not listed: ${128 - shown} more\n</workspace_folders>`);
     assert.isBelow(new TextEncoder().encode(block).length, 4000);
   });
+
+  it("appends Socratic Tutor instructions only when runtimePolicy.socraticTutor is true", () => {
+    const plain = buildRuntimeInstructions({
+      harness: "Codex",
+      runtimePolicy: { cwd: "/work/app" },
+    });
+    assert.notInclude(plain, "<socratic_tutor_instructions>");
+
+    const tutor = buildRuntimeInstructions({
+      harness: "Codex",
+      runtimePolicy: { cwd: "/work/socratic-tutor", socraticTutor: true },
+    });
+    assert.include(tutor, "<socratic_tutor_instructions>");
+    assert.include(tutor, "# Socratic Tutor Mode");
+    assert.include(tutor, "</socratic_tutor_instructions>");
+  });
 });

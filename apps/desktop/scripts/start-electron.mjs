@@ -58,7 +58,10 @@ delete childEnv.ELECTRON_RUN_AS_NODE;
 const desktopEntry = NodeFS.existsSync(NodePath.join(desktopDir, "dist-electron/boot.cjs"))
   ? "dist-electron/boot.cjs"
   : "dist-electron/main.cjs";
-const electronCommand = resolveElectronLaunchCommand([desktopEntry], childEnv);
+const electronCommand = resolveElectronLaunchCommand(
+  [desktopEntry, ...process.argv.slice(2)],
+  childEnv,
+);
 const child = NodeChildProcess.spawn(electronCommand.electronPath, electronCommand.args, {
   stdio: "inherit",
   cwd: desktopDir,

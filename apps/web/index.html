@@ -131,6 +131,14 @@
               chrome: "oklch(0.240815 0.004864 219.672)",
             },
           },
+          openstars: {
+            dark: {
+              background: "oklch(0.177334 0.034113 269.559)",
+              foreground: "oklch(0.946903 0.019527 260.17)",
+              accent: "oklch(0.822985 0.121937 223.527)",
+              chrome: "oklch(0.177334 0.034113 269.559)",
+            },
+          },
         };
         const BUILT_IN_THEME_MODES = Object.fromEntries(
           Object.entries(BUILT_IN_THEME_PALETTES).map(([id, palettes]) => [
@@ -145,6 +153,7 @@
           ember: "light",
           iris: "light",
           gruvbox: "dark",
+          openstars: "dark",
         };
         const RESERVED_THEME_IDS = [
           "system",
@@ -156,6 +165,7 @@
           "ember",
           "iris",
           "gruvbox",
+          "openstars",
           "t3-chat-dark",
           "gruvbox-dark",
           "t3-grove",

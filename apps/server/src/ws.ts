@@ -3,6 +3,11 @@ import { GitCommandError, OrchestrationDispatchCommandError } from "@t3tools/con
 import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import {
+  deriveSocraticTutorState,
+  formatSocraticObsidianMarkdown,
+  slugifySocraticTopic,
+} from "@t3tools/shared/socraticTutor";
 import * as Context from "effect/Context";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -77,6 +82,7 @@ import {
   type OrchestrationV2ShellStreamItem,
   type OrchestrationV2ThreadStreamItem,
   type ApplicationStoredEvent,
+  ProjectCoordinationRpcError,
   type ProjectEntriesFailure,
   type ProjectFileFailure,
   type ProjectFileOperation,
@@ -87,6 +93,7 @@ import {
   ProjectSearchEntriesError,
   ProjectWriteFileError,
   ProjectMutationError,
+  type SocraticTutorExportObsidianInput,
   ProviderUploadFeedbackError,
   ProviderSetupError,
   RelayClientInstallFailedError,
@@ -241,6 +248,7 @@ import { linkCreatedPullRequest } from "./git/linkCreatedPullRequest.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
+import * as ProjectCoordinationService from "./project/ProjectCoordinationService.ts";
 import { threadWorkspaceRoot } from "./project/threadWorkspaceRoot.ts";
 import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ScratchThreadPromotion from "./project/ScratchThreadPromotion.ts";
@@ -739,24 +747,36 @@ const ServerWsRpcGroup = WsRpcGroup.middleware(RpcInstrumentation);
 // crosses TypeScript's instantiation limit and the layer's requirements degrade to
 // `any`, so the handlers are registered as two disjoint, smaller groups.
 type ServerWsRpc = RpcGroup.Rpcs<typeof ServerWsRpcGroup>;
-const SPLIT_WS_RPC_PREFIXES = [
-  "server",
-  "pullRequests",
-  "issues",
-  "issueTrackers",
+const SPLIT_WS_RPC_PREFIXES = ["server", "pullRequests", "issues", "issueTrackers"] as const;
+const WORKSPACE_WS_RPC_PREFIXES = [
   "provider",
   "orchestration",
+  "projects",
+  "socraticTutor",
+  "workspace",
+  "vcs",
+  "git",
+  "review",
 ] as const;
 type SplitWsRpc = Extract<
   ServerWsRpc,
   { readonly _tag: `${(typeof SPLIT_WS_RPC_PREFIXES)[number]}.${string}` }
 >;
+type WorkspaceWsRpc = Extract<
+  Exclude<ServerWsRpc, SplitWsRpc>,
+  { readonly _tag: `${(typeof WORKSPACE_WS_RPC_PREFIXES)[number]}.${string}` }
+>;
+type OtherWsRpc = Exclude<ServerWsRpc, SplitWsRpc | WorkspaceWsRpc>;
 const isSplitWsRpc = (rpc: ServerWsRpc): rpc is SplitWsRpc =>
   SPLIT_WS_RPC_PREFIXES.some((prefix) => rpc._tag.startsWith(`${prefix}.`));
-const isOtherWsRpc = (rpc: ServerWsRpc): rpc is Exclude<ServerWsRpc, SplitWsRpc> =>
-  !isSplitWsRpc(rpc);
+const isWorkspaceWsRpc = (rpc: ServerWsRpc): rpc is WorkspaceWsRpc =>
+  !isSplitWsRpc(rpc) &&
+  WORKSPACE_WS_RPC_PREFIXES.some((prefix) => rpc._tag.startsWith(`${prefix}.`));
+const isOtherWsRpc = (rpc: ServerWsRpc): rpc is OtherWsRpc =>
+  !isSplitWsRpc(rpc) && !isWorkspaceWsRpc(rpc);
 const serverWsRpcs = Array.from(ServerWsRpcGroup.requests.values());
 const SplitWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isSplitWsRpc));
+const WorkspaceWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isWorkspaceWsRpc));
 const OtherWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isOtherWsRpc));
 function toAuthAccessStreamEvent(
   change: Exclude<
@@ -1465,6 +1485,8 @@ export const layerWsRpc = (
   Layer.effectContext(
     Effect.gen(function* () {
       const currentSessionId = currentSession.sessionId;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
       const sql = yield* SqlClient.SqlClient;
       const threadManagement = yield* ThreadManagementService.ThreadManagementService;
       const intakeContext = yield* Effect.context<
@@ -1478,6 +1500,7 @@ export const layerWsRpc = (
       const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
       const projectStore = yield* ProjectStore.ProjectStoreV2;
       const projectService = yield* ProjectService.ProjectService;
+      const projectCoordination = yield* ProjectCoordinationService.ProjectCoordinationService;
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
       const scratchThreadPromotion = yield* ScratchThreadPromotion.ScratchThreadPromotion;
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
@@ -1900,6 +1923,9 @@ export const layerWsRpc = (
         const environment = yield* serverEnvironment.getDescriptor;
         const auth = yield* serverAuth.getDescriptor();
         const scratchWorkspaceRoot = yield* managedFolders.scratchRoot;
+        const socraticTutorWorkspaceRoot = managedFolders.socraticTutorRoot
+          ? yield* managedFolders.socraticTutorRoot
+          : Option.none();
         const lastEventLoopStall = yield* eventLoopMonitor.latestNoticeableStall;
         const discovery = yield* resolveOpenDiscoveryForConfig({
           editors: externalLauncher.resolveAvailableEditors(),
@@ -1977,6 +2003,10 @@ export const layerWsRpc = (
             onNone: () => ({}),
             onSome: (root) => ({ scratchWorkspaceRoot: root }),
           }),
+          ...Option.match(socraticTutorWorkspaceRoot, {
+            onNone: () => ({}),
+            onSome: (root) => ({ socraticTutorWorkspaceRoot: root }),
+          }),
           newProjectsRoot: managedFolders.namedProjectsRoot,
           ...(lastEventLoopStall === undefined ? {} : { lastEventLoopStall }),
           serverTime: DateTime.formatIso(yield* DateTime.now),
@@ -1987,6 +2017,74 @@ export const layerWsRpc = (
         vcsStatusBroadcaster
           .refreshStatus(cwd)
           .pipe(Effect.ignoreCause({ log: true }), Effect.forkDetach, Effect.asVoid);
+
+      const exportSocraticTutorObsidian = Effect.fn("WsServer.exportSocraticTutorObsidian")(
+        function* (input: SocraticTutorExportObsidianInput) {
+          const snapshot = yield* threadManagement.getThreadSnapshotWindow(input.threadId, {
+            rowLimit: THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
+          });
+          const projection = snapshot.projection;
+          const orderedMessages: Array<{
+            readonly role: "user" | "assistant" | "system";
+            readonly text: string;
+            readonly createdAtMs: number;
+          }> = [];
+          const assistantTurnItems = projection.turnItems.filter(
+            (
+              item,
+            ): item is Extract<
+              (typeof projection.turnItems)[number],
+              { readonly type: "assistant_message" }
+            > => item.type === "assistant_message" && item.text.trim().length > 0,
+          );
+          for (const msg of projection.messages) {
+            if (msg.role === "assistant" && assistantTurnItems.length > 0) continue;
+            orderedMessages.push({
+              role: msg.role,
+              text: msg.text,
+              createdAtMs: DateTime.toEpochMillis(msg.createdAt),
+            });
+          }
+          for (const item of assistantTurnItems) {
+            orderedMessages.push({
+              role: "assistant",
+              text: item.text,
+              createdAtMs: DateTime.toEpochMillis(item.startedAt ?? item.updatedAt),
+            });
+          }
+          orderedMessages.sort((a, b) => a.createdAtMs - b.createdAtMs);
+          const fallbackTitle = projection.thread.title || "Socratic Study Session";
+          const state = deriveSocraticTutorState(orderedMessages, fallbackTitle);
+          const title = state.skillMap?.topic || fallbackTitle;
+          const env = yield* HostProcess.Environment;
+          const homeDir = yield* HostProcess.HomeDirectory;
+          const targetDir =
+            env.SOCRATIC_TUTOR_OBSIDIAN_DIR?.trim() ||
+            path.join(homeDir, ".local", "share", "obsidian-vault", "general", "Socratic Tutor");
+          yield* fileSystem.makeDirectory(targetDir, { recursive: true });
+          const dateStr = DateTime.formatIso(yield* DateTime.now).slice(0, 10);
+          const filename = `${dateStr}-${slugifySocraticTopic(title)}.md`;
+          const targetPath = path.join(targetDir, filename);
+          const markdown = formatSocraticObsidianMarkdown({
+            title,
+            dateIso: dateStr,
+            state,
+            messages: orderedMessages,
+          });
+          yield* fileSystem.writeFileString(targetPath, markdown);
+          return { path: targetPath, title };
+        },
+        Effect.mapError(
+          (cause) =>
+            new OrchestrationDispatchCommandError({
+              message:
+                cause instanceof Error
+                  ? cause.message
+                  : "Failed to export Socratic Tutor session to Obsidian.",
+              cause,
+            }),
+        ),
+      );
 
       const getOrchestrationV2ArchivedShellSnapshot = Effect.gen(function* () {
         const { threads, projects, snapshotSequence } = yield* loadShellSnapshotParts({
@@ -3078,6 +3176,13 @@ export const layerWsRpc = (
               (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
             ),
           ),
+        [WS_METHODS.projectsEnsureSocraticTutor]: () =>
+          managedFolders.ensureSocraticTutorProject.pipe(
+            Effect.mapError(
+              (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
+            ),
+          ),
+        [WS_METHODS.socraticTutorExportObsidian]: (input) => exportSocraticTutorObsidian(input),
         [WS_METHODS.projectsCreateNew]: (input) =>
           managedFolders
             .createNamedProject(input)
@@ -3094,6 +3199,17 @@ export const layerWsRpc = (
                 (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
               ),
             ),
+        [WS_METHODS.projectsCoordinationSnapshot]: (input) =>
+          projectCoordination.listRegistry(input).pipe(
+            Effect.mapError(
+              (cause) =>
+                new ProjectCoordinationRpcError({
+                  operation: "snapshot",
+                  projectId: input.projectId,
+                  cause,
+                }),
+            ),
+          ),
         [WS_METHODS.projectCloneCancel]: (input) =>
           projectCloneTracker.cancel(input.projectId).pipe(Effect.map((applied) => ({ applied }))),
         [WS_METHODS.projectCloneRetry]: (input) =>
@@ -3794,10 +3910,13 @@ export const layerWsRpc = (
           ),
       });
       const splitHandlers: Pick<typeof handlers, SplitWsRpc["_tag"]> = handlers;
-      const otherHandlers: Pick<typeof handlers, Exclude<ServerWsRpc, SplitWsRpc>["_tag"]> =
-        handlers;
+      const workspaceHandlers: Pick<typeof handlers, WorkspaceWsRpc["_tag"]> = handlers;
+      const otherHandlers: Pick<typeof handlers, OtherWsRpc["_tag"]> = handlers;
       return Context.merge(
-        yield* SplitWsRpcGroup.toHandlers(splitHandlers),
+        Context.merge(
+          yield* SplitWsRpcGroup.toHandlers(splitHandlers),
+          yield* WorkspaceWsRpcGroup.toHandlers(workspaceHandlers),
+        ),
         yield* OtherWsRpcGroup.toHandlers(otherHandlers),
       );
     }),

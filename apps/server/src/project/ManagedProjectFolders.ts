@@ -70,6 +70,10 @@ export class ScratchProjectError extends Schema.TaggedError<ScratchProjectError>
 export const scratchFolderRoot = (baseDir: string, path: Path.Path) =>
   path.resolve(baseDir, "scratch");
 
+/** Where Socratic Tutor threads keep their folders, whether or not this T3 home allows them. */
+export const socraticTutorFolderRoot = (baseDir: string, path: Path.Path) =>
+  path.resolve(baseDir, "socratic-tutor");
+
 export type ScratchError = ScratchUnavailableError | ScratchFolderError | ScratchProjectError;
 
 // The spawner checks cwd before spawning, so NotFound from spawn itself means a missing executable.
@@ -114,6 +118,12 @@ export class ManagedProjectFolders extends Context.Service<
     readonly scratchRoot: Effect.Effect<Option.Option<string>>;
     readonly ensureScratchProject: Effect.Effect<{ readonly projectId: ProjectId }, ScratchError>;
     readonly isScratchProject: (projectId: ProjectId) => Effect.Effect<boolean>;
+    readonly socraticTutorRoot: Effect.Effect<Option.Option<string>>;
+    readonly ensureSocraticTutorProject: Effect.Effect<
+      { readonly projectId: ProjectId },
+      ScratchError
+    >;
+    readonly isSocraticTutorProject: (projectId: ProjectId) => Effect.Effect<boolean>;
     readonly folderForThread: (input: {
       readonly projectId: ProjectId;
       readonly threadId: ThreadId;
@@ -299,6 +309,13 @@ const make = Effect.gen(function* () {
         : Effect.succeedNone,
     ),
   );
+  const socraticTutorRoot = scratchProbe.pipe(
+    Effect.flatMap((probed) =>
+      Result.isSuccess(probed)
+        ? scratchProjectRoot(socraticTutorFolderRoot(config.baseDir, path)).pipe(Effect.asSome)
+        : Effect.succeedNone,
+    ),
+  );
 
   const makeScratchFolder = (folder: string) =>
     fileSystem
@@ -345,6 +362,44 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const ensureSocraticTutorProject: ManagedProjectFolders["Service"]["ensureSocraticTutorProject"] =
+    Effect.gen(function* () {
+      yield* scratchProbe.pipe(Effect.flatMap(Effect.fromResult));
+      const probedRoot = socraticTutorFolderRoot(config.baseDir, path);
+      yield* makeScratchFolder(probedRoot);
+      const workspaceRoot = yield* scratchProjectRoot(probedRoot);
+      const id = yield* random
+        .uuidV4()
+        .pipe(Effect.mapError((cause) => new ScratchProjectError({ workspaceRoot, cause })));
+      const bootstrapped = yield* projects
+        .bootstrap({
+          commandId: CommandId.make(`socratic-tutor-project:${id}`),
+          projectId: ProjectId.make(id),
+          title: "Socratic Tutor",
+          workspaceRoot,
+        })
+        .pipe(
+          Effect.catchTags({
+            ProjectConflictError: (conflict) =>
+              Effect.succeed({
+                project: { id: conflict.conflictingProjectId },
+                created: false,
+              }),
+          }),
+          Effect.mapError((cause) => new ScratchProjectError({ workspaceRoot, cause })),
+        );
+      if (bootstrapped.created) {
+        yield* projects
+          .update({
+            commandId: CommandId.make(`socratic-tutor-project-icon:${id}`),
+            projectId: bootstrapped.project.id,
+            projectIcon: { kind: "lucide", name: "graduation-cap", color: "amber" },
+          })
+          .pipe(Effect.mapError((cause) => new ScratchProjectError({ workspaceRoot, cause })));
+      }
+      return { projectId: bootstrapped.project.id };
+    });
+
   const isScratchRoot = (projectId: ProjectId, root: string) =>
     projects.getById(projectId).pipe(
       Effect.map(
@@ -363,18 +418,35 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  const isSocraticTutorProject: ManagedProjectFolders["Service"]["isSocraticTutorProject"] = (
+    projectId,
+  ) =>
+    socraticTutorRoot.pipe(
+      Effect.flatMap(
+        Option.match({
+          onNone: () => Effect.succeed(false),
+          onSome: (root) => isScratchRoot(projectId, root),
+        }),
+      ),
+    );
+
   const folderForThread: ManagedProjectFolders["Service"]["folderForThread"] = Effect.fn(
     "ManagedProjectFolders.folderForThread",
   )(function* (input) {
-    const root = yield* scratchRoot;
-    if (Option.isNone(root)) return Option.none();
-    if (!(yield* isScratchRoot(input.projectId, root.value))) return Option.none();
+    const [scratch, tutor] = yield* Effect.all([scratchRoot, socraticTutorRoot]);
+    let targetRoot: string | null = null;
+    if (Option.isSome(scratch) && (yield* isScratchRoot(input.projectId, scratch.value))) {
+      targetRoot = scratch.value;
+    } else if (Option.isSome(tutor) && (yield* isScratchRoot(input.projectId, tutor.value))) {
+      targetRoot = tutor.value;
+    }
+    if (targetRoot === null) return Option.none();
     const date = DateTime.formatIso(yield* DateTime.now).slice(0, 10);
     const words = folderWords(input.text);
     const id = input.threadId.toLowerCase().replace(/[^a-z0-9]/g, "");
     const folderFor = (idPart: string) =>
-      path.join(root.value, [date, words, idPart].filter(Boolean).join("-"));
-    yield* makeScratchFolder(root.value);
+      path.join(targetRoot, [date, words, idPart].filter(Boolean).join("-"));
+    yield* makeScratchFolder(targetRoot);
     const fullFolder = folderFor(id);
     return yield* claimFreeFolder(
       (attempt) =>
@@ -512,6 +584,9 @@ const make = Effect.gen(function* () {
     scratchRoot,
     ensureScratchProject,
     isScratchProject,
+    socraticTutorRoot,
+    ensureSocraticTutorProject,
+    isSocraticTutorProject,
     folderForThread,
     namedProjectsRoot,
     createNamedProject,

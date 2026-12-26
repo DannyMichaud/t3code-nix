@@ -56,8 +56,12 @@ import { useLogicalProjectEnvironments } from "../hooks/useLogicalProjectEnviron
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
 import { RightPanelSurfaceContent } from "./chat/RightPanelSurfaceContent";
+import { useSocraticTutorThreadState } from "./chat/SocraticMasteryPanel";
+import { SocraticSteeringBar } from "./chat/SocraticSteeringBar";
 import { usePendingThreadRequests } from "./chat/usePendingThreadRequests";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { isScratchProject, isSocraticTutorProject } from "@t3tools/client-runtime/state/projects";
+import { buildScreenTutorPrompt } from "@t3tools/shared/socraticTutor";
+import { useSocraticTutorStore } from "~/socraticTutorStore";
 import { resolveWorktreeRepositorySelection } from "@t3tools/client-runtime/state/thread-repositories";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 import type { UsageLimitSourceSnapshots } from "@t3tools/contracts";
@@ -223,7 +227,7 @@ import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { shortcutLabelForCommand } from "../keybindings";
 import { cn } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
-import { toastManager } from "./ui/toast";
+import { stackedThreadToast, toastManager } from "./ui/toast";
 import { projectScriptIdFromCommand } from "~/projectScripts";
 import { newMessageId } from "~/lib/utils";
 import {
@@ -1313,6 +1317,14 @@ export default function ChatView(props: ChatViewProps) {
       activeProject,
       environmentById.get(activeProject.environmentId)?.serverConfig?.scratchWorkspaceRoot ?? null,
     );
+  const activeProjectIsSocraticTutor =
+    activeProject !== null &&
+    isSocraticTutorProject(
+      activeProject,
+      environmentById.get(activeProject.environmentId)?.serverConfig?.socraticTutorWorkspaceRoot ??
+        null,
+    );
+  const [capturingScreenTutor, setCapturingScreenTutor] = useState(false);
   const logicalProjectEnvironments = useLogicalProjectEnvironments(
     activeProject,
     activeProjectIsScratch && draftId !== null,
@@ -2401,7 +2413,7 @@ export default function ChatView(props: ChatViewProps) {
       : false;
   const worktreeRepositoryChoices = useWorktreeRepositoryChoices(activeProject);
   const workspaceModesOffered = offersWorkspaceModes({
-    isScratchProject: activeProjectIsScratch,
+    isScratchProject: activeProjectIsScratch || activeProjectIsSocraticTutor,
     isGitRepo,
     tracksGitRepositories: worktreeRepositoryChoices.tracksGitRepositories,
   });
@@ -3143,7 +3155,8 @@ export default function ChatView(props: ChatViewProps) {
     activeThreadKey,
     activeThreadBranch,
     activeProject,
-    activeProjectIsScratch,
+    activeProjectIsScratch: activeProjectIsScratch || activeProjectIsSocraticTutor,
+    activeProjectIsSocraticTutor,
     activeProjectDefaultModelSelection,
     activeMessageCount,
     isServerThread,
@@ -3229,6 +3242,103 @@ export default function ChatView(props: ChatViewProps) {
     void onSend(undefined, "auto", "foreground", { annotation, image });
   };
   const sendPreviewAnnotationStable = useStableCallback(sendPreviewAnnotation);
+  const socraticTutorThreadState = useSocraticTutorThreadState(
+    activeProjectIsSocraticTutor && isServerThread ? activeThreadRef : null,
+    activeThread?.title ?? "",
+  );
+  const masteryPanelOpen = rightPanelOpen && renderedRightPanelSurface?.kind === "mastery";
+  const stripSocraticSkillMap =
+    activeProjectIsSocraticTutor &&
+    masteryPanelOpen &&
+    (socraticTutorThreadState.state.skillMap?.subskills.length ?? 0) > 0;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- auto-opens the Mastery right panel once when entering a Socratic Tutor thread
+  useEffect(() => {
+    if (!activeProjectIsSocraticTutor || !isServerThread || !activeThreadRef || !activeThreadKey) {
+      return;
+    }
+    const store = useSocraticTutorStore.getState();
+    if (store.autoOpenedThreadKeys[activeThreadKey]) return;
+    store.markMasteryAutoOpened(activeThreadKey);
+    useRightPanelStore.getState().openMasteryAuto(activeThreadRef);
+  }, [activeProjectIsSocraticTutor, activeThreadKey, activeThreadRef, isServerThread]);
+
+  const toggleMasteryPanelStable = useStableCallback(() => {
+    if (!activeThreadRef) return;
+    useRightPanelStore.getState().toggle(activeThreadRef, "mastery");
+  });
+  const addMasterySurfaceStable = useStableCallback(() => {
+    if (!activeThreadRef) return;
+    useRightPanelStore.getState().open(activeThreadRef, "mastery");
+  });
+  const sendSocraticSteeringStable = useStableCallback((steeringPrompt: string) => {
+    const sendCtx = composerRef.current?.getSendContext();
+    if (!sendCtx) return;
+    void onSend(undefined, "auto", "foreground", undefined, {
+      prompt: steeringPrompt,
+      sendContext: {
+        ...sendCtx,
+        images: [],
+        files: [],
+        terminalContexts: [],
+        reviewComments: [],
+        previewAnnotations: [],
+        threadContexts: [],
+        environmentContexts: [],
+      },
+    });
+  });
+  const pickSocraticStarterTopicStable = useStableCallback((topic: string) => {
+    const promptText = `Teach me ${topic}`;
+    useComposerDraftStore.getState().setPrompt(composerDraftTarget, promptText);
+    promptRef.current = promptText;
+    const sendCtx = composerRef.current?.getSendContext();
+    if (sendCtx) {
+      void onSend(undefined, "auto", "foreground", undefined, {
+        prompt: promptText,
+        sendContext: sendCtx,
+      });
+    } else {
+      scheduleComposerFocusStable();
+    }
+  });
+  const captureScreenTutorStable = useStableCallback(async () => {
+    const capture = window.desktopBridge?.captureScreenBehindWindow;
+    if (!capture || capturingScreenTutor) return;
+    setCapturingScreenTutor(true);
+    try {
+      const result = await capture();
+      const binary = window.atob(result.base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const file = new File([bytes], "screen-capture.jpg", { type: result.mimeType });
+      composerRef.current?.addDroppedFiles([file]);
+      const existingPrompt = promptRef.current.trim();
+      const targetMastery = useSocraticTutorStore.getState().targetMastery;
+      const nextPrompt = isDraftHeroState
+        ? buildScreenTutorPrompt(result.windowContext, existingPrompt || undefined, targetMastery)
+        : existingPrompt
+          ? `${existingPrompt}\n\n(An updated screenshot of my screen is attached. Stay in Socratic Tutor mode and ask one focused question.)`
+          : "Look at what is on my screen right now and connect it to our current Socratic tutoring session. Stay in Socratic Tutor mode and ask one focused question.";
+      useComposerDraftStore.getState().setPrompt(composerDraftTarget, nextPrompt);
+      promptRef.current = nextPrompt;
+      window.requestAnimationFrame(() => {
+        void onComposerSendStable();
+      });
+    } catch (error) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt("Could not capture screen"),
+          description:
+            error instanceof Error ? error.message : gt("Screen capture is unavailable."),
+        }),
+      );
+    } finally {
+      setCapturingScreenTutor(false);
+    }
+  });
   const onComposerResumeStable = useStableCallback(onResume);
   const onComposerCompactContextStable = useStableCallback(onCompactContext);
   // Read from the projection the footer renders, so the scroll below sees the new message.
@@ -3453,6 +3563,7 @@ export default function ChatView(props: ChatViewProps) {
       surface={renderedRightPanelSurface}
       activeSurfaceId={activeRightPanelSurface?.id ?? null}
       threadRef={activeThreadRef}
+      threadTitle={activeThread.title}
       environmentId={activeThread.environmentId}
       visible={rightPanelOpen}
       composerDraftTarget={composerDraftTarget}
@@ -3609,6 +3720,12 @@ export default function ChatView(props: ChatViewProps) {
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                 : {})}
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
+              {...(activeProjectIsSocraticTutor && isServerThread
+                ? {
+                    socraticMasteryPercent: socraticTutorThreadState.state.overallPercent,
+                    onToggleMastery: toggleMasteryPanelStable,
+                  }
+                : {})}
             />
           </header>
         )}
@@ -3677,6 +3794,8 @@ export default function ChatView(props: ChatViewProps) {
                     ? { onRunShellCommand: parentPanel?.runShellCommand ?? runShellCommandStable }
                     : {})}
                   isWorking={isWorking}
+                  socraticTutorMode={activeProjectIsSocraticTutor}
+                  stripSocraticSkillMap={stripSocraticSkillMap}
                   runlessWorkActive={runlessWorkStartedAt !== null}
                   isCompacting={isCompacting}
                   awaitingUser={
@@ -3813,6 +3932,17 @@ export default function ChatView(props: ChatViewProps) {
                           draftId={draftId}
                           activeProjectRef={activeProjectRef}
                           activeProjectTitle={activeProject?.title ?? null}
+                          onPickSocraticTopic={
+                            activeProjectIsSocraticTutor
+                              ? pickSocraticStarterTopicStable
+                              : undefined
+                          }
+                          onTeachFromScreen={
+                            activeProjectIsSocraticTutor
+                              ? () => void captureScreenTutorStable()
+                              : undefined
+                          }
+                          capturingScreen={capturingScreenTutor}
                         />
                       </div>
                     </div>
@@ -3827,6 +3957,23 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
+                    {activeProjectIsSocraticTutor &&
+                    isServerThread &&
+                    !isDraftHeroState &&
+                    activeMessageCount > 0 ? (
+                      <SocraticSteeringBar
+                        disabled={
+                          !canOperateThread ||
+                          isSendBusy ||
+                          isWorking ||
+                          isRevertingCheckpoint ||
+                          threadDetailLoading
+                        }
+                        capturingScreen={capturingScreenTutor}
+                        onSteer={sendSocraticSteeringStable}
+                        onCaptureScreen={() => void captureScreenTutorStable()}
+                      />
+                    ) : null}
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host
@@ -3887,6 +4034,13 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                                 projectSelectionRequired={
                                   isLocalDraftThread && activeProject === null
+                                }
+                                placeholderOverride={
+                                  activeProjectIsSocraticTutor
+                                    ? isDraftHeroState
+                                      ? gt("What do you want to master?")
+                                      : gt("Reason it out...")
+                                    : null
                                 }
                                 phase={phase}
                                 canSteer={canSteer}
@@ -4288,6 +4442,7 @@ export default function ChatView(props: ChatViewProps) {
           onAddPullRequest={addPullRequestSurfaceStable}
           onAddPullRequests={addPullRequestsSurfaceStable}
           onAddDevice={addDeviceSurfaceStable}
+          onAddMastery={activeProjectIsSocraticTutor ? addMasterySurfaceStable : undefined}
           onAddSideChat={sideChatsOffered ? openSideChatStable : undefined}
           browserAvailable={canOperatePreview && browserAvailable}
           terminalAvailable={activeProject !== null && canOperateTerminal}
@@ -4296,6 +4451,7 @@ export default function ChatView(props: ChatViewProps) {
           pullRequestAvailable={pullRequestSurfaceAvailable}
           pullRequestsAvailable={linkedItemsSurfaceAvailable}
           deviceAvailable={activeThreadRef !== null}
+          masteryAvailable={activeProjectIsSocraticTutor && isServerThread}
           sideChatAvailable={sideChat.available}
           sideChatDisabledReason={sideChatDisabledReason}
         >

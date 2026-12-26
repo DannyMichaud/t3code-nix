@@ -56,6 +56,15 @@ export function availableScratchWorkspaceRoot(
     : null;
 }
 
+export function availableSocraticTutorWorkspaceRoot(
+  connectionPhase: EnvironmentConnectionPhase | null | undefined,
+  serverConfig: Pick<ServerConfig, "socraticTutorWorkspaceRoot"> | null | undefined,
+): string | null {
+  return canCreateProjectInEnvironment(connectionPhase)
+    ? (serverConfig?.socraticTutorWorkspaceRoot ?? null)
+    : null;
+}
+
 export interface AddProjectRemoteSourceReadinessEntry {
   readonly ready: boolean;
   readonly hint: string | null;

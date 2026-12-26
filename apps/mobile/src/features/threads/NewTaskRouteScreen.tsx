@@ -14,7 +14,7 @@ import {
 } from "@react-navigation/native";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { isScratchProject, isSocraticTutorProject } from "@t3tools/client-runtime/state/projects";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -205,8 +205,16 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
   const serverConfigs = useServerConfigs();
   const listScopes = pickableProjectGroups(projectScopes).filter(
     (scope) =>
-      !scope.projects.every((project) =>
-        isScratchProject(project, serverConfigs.get(project.environmentId)?.scratchWorkspaceRoot),
+      !scope.projects.every(
+        (project) =>
+          isScratchProject(
+            project,
+            serverConfigs.get(project.environmentId)?.scratchWorkspaceRoot,
+          ) ||
+          isSocraticTutorProject(
+            project,
+            serverConfigs.get(project.environmentId)?.socraticTutorWorkspaceRoot,
+          ),
       ),
   );
   const visibleScopes = filterProjectScopes(listScopes, searchText);
@@ -227,6 +235,9 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
   const openScratch = useAtomCommand(projectEnvironment.openScratch, {
     reportFailure: false,
   });
+  const openSocraticTutor = useAtomCommand(projectEnvironment.openSocraticTutor, {
+    reportFailure: false,
+  });
   const scratchOption =
     reservedDestinationProject === null
       ? resolveNewTaskScratchOption({
@@ -236,6 +247,10 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
         })
       : null;
   const canStartScratch = scratchOption?.ready === true;
+  const canStartSocraticTutor =
+    canStartScratch &&
+    scratchOption !== null &&
+    (serverConfigs.get(scratchOption.environmentId)?.socraticTutorWorkspaceRoot ?? null) !== null;
   const pendingScratchRef = useRef<AbortController | null>(null);
   const cancelPendingScratch = useCallback(() => {
     pendingScratchRef.current?.abort();
@@ -330,6 +345,29 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
     if (pendingScratchRef.current === request) pendingScratchRef.current = null;
   }
 
+  async function startSocraticTutor(): Promise<void> {
+    if (!canStartSocraticTutor || !scratchOption || pendingScratchRef.current) return;
+    const environmentId = scratchOption.environmentId;
+    const request = new AbortController();
+    pendingScratchRef.current = request;
+    const result = await openSocraticTutor({ environmentId, input: {} });
+    if (request.signal.aborted) return;
+    if (result._tag === "Failure") {
+      pendingScratchRef.current = null;
+      if (!isAtomCommandInterrupted(result)) {
+        const error = squashAtomCommandFailure(result);
+        Dialog.alert(
+          gt("Could not start Socratic Tutor"),
+          errorDisplayMessage(error, m) ??
+            gt("The folder for Socratic Tutor sessions could not be created."),
+        );
+      }
+      return;
+    }
+    await selectProject(result.value, request.signal);
+    if (pendingScratchRef.current === request) pendingScratchRef.current = null;
+  }
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- navigates to the incoming share's reserved destination draft once its project loads and the screen is focused
   useEffect(() => {
     const destination = incomingShare?.destination;
@@ -408,6 +446,22 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                     />
                   }
                 />
+                {canStartSocraticTutor ? (
+                  <NavigationRow
+                    className="bg-grouped-card"
+                    title={gt("Socratic Tutor")}
+                    subtitle={gt("Guided mastery session with a live skill map")}
+                    onPress={() => void startSocraticTutor()}
+                    leading={
+                      <SymbolView
+                        name="brain"
+                        size={22}
+                        tintColorClassName="accent-icon-muted"
+                        type="monochrome"
+                      />
+                    }
+                  />
+                ) : null}
               </View>
             ) : (
               <View collapsable={false} className="overflow-hidden rounded-[24px] bg-grouped-card">
@@ -444,6 +498,40 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                     type="monochrome"
                   />
                 </Pressable>
+                {canStartSocraticTutor ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={gt("Socratic Tutor")}
+                    onPress={() => void startSocraticTutor()}
+                    className="flex-row items-center gap-3 border-t border-border/50 bg-grouped-card px-4 py-3.5"
+                  >
+                    <View className="h-7 w-7 items-center justify-center">
+                      <SymbolView
+                        name="brain"
+                        size={18}
+                        tintColorClassName="accent-icon-muted"
+                        type="monochrome"
+                      />
+                    </View>
+                    <View className="min-w-0 flex-1">
+                      <Text className="text-base font-t3-bold leading-snug">
+                        <T>Socratic Tutor</T>
+                      </Text>
+                      <Text
+                        className="text-xs leading-snug text-foreground-muted"
+                        numberOfLines={1}
+                      >
+                        <T>Guided mastery session with a live skill map</T>
+                      </Text>
+                    </View>
+                    <SymbolView
+                      name="chevron.right"
+                      size={14}
+                      tintColorClassName="accent-chevron"
+                      type="monochrome"
+                    />
+                  </Pressable>
+                ) : null}
               </View>
             )
           ) : null}

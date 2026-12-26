@@ -107,3 +107,28 @@ it("keeps agent feedback out of the preferences agents read and write", () => {
     Object.keys(EnvironmentToolkit.tools.t3_environment_preferences_update.parametersSchema.fields),
   ).not.toContain("agentFeedback");
 });
+
+it("exposes modelCatalog in environment preferences read and update schemas", () => {
+  const catalog = {
+    notes: "Prefer concise reviews.",
+    entries: [
+      {
+        id: "astra",
+        model: "astra",
+        summary: "Highest raw capability",
+        useFor: [],
+        avoidFor: [],
+        caveats: "Overengineers; scrutinize suggestions.",
+      },
+    ],
+  };
+  expect(
+    EnvironmentHandlers.preferences({
+      ...DEFAULT_SERVER_SETTINGS,
+      modelCatalog: catalog,
+    }).modelCatalog,
+  ).toEqual(catalog);
+  expect(
+    Object.keys(EnvironmentToolkit.tools.t3_environment_preferences_update.parametersSchema.fields),
+  ).toContain("modelCatalog");
+});

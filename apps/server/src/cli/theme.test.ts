@@ -81,6 +81,17 @@ describe("t3 theme", () => {
     }),
   );
 
+  it.effect("accepts fork built-in themes like openstars and gruvbox", () =>
+    Effect.gen(function* () {
+      const baseDir = makeBaseDir();
+      yield* runCli(["theme", "set", "openstars", "--base-dir", baseDir]);
+      assert.equal(readSettings(baseDir).defaultTheme, "openstars");
+
+      yield* runCli(["theme", "set", "gruvbox", "--base-dir", baseDir]);
+      assert.equal(readSettings(baseDir).defaultTheme, "gruvbox");
+    }),
+  );
+
   it.effect("clears the default back to leaving fresh clients alone", () =>
     Effect.gen(function* () {
       const baseDir = makeBaseDir();

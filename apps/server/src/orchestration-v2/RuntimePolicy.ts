@@ -10,10 +10,14 @@ import {
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
+import * as ServerConfig from "../config.ts";
+import { socraticTutorFolderRoot } from "../project/ManagedProjectFolders.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
@@ -141,9 +145,29 @@ export const layerFromProjectStore: Layer.Layer<
     const projects = yield* ProjectStore.ProjectStoreV2;
     const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
     const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
+    const serverConfigOption = yield* Effect.serviceOption(ServerConfig.ServerConfig);
+    const pathOption = yield* Effect.serviceOption(Path.Path);
+    const fileSystemOption = yield* Effect.serviceOption(FileSystem.FileSystem);
     // The same ceiling the orchestrator enforces, fixed for the server's life.
     const { managedPolicy } = yield* ServerSettings.ServerSettingsService;
     const maxRuntimeMode = managedPolicy?.limits?.maxRuntimeMode;
+    const isSocraticTutorWorkspaceRoot = Effect.fn("isSocraticTutorWorkspaceRoot")(function* (
+      workspaceRoot: string,
+    ) {
+      if (Option.isNone(serverConfigOption) || Option.isNone(pathOption)) return false;
+      const pathService = pathOption.value;
+      const tutorRoot = socraticTutorFolderRoot(serverConfigOption.value.baseDir, pathService);
+      const resolvedWorkspace = pathService.resolve(workspaceRoot);
+      if (resolvedWorkspace === tutorRoot) return true;
+      if (Option.isNone(fileSystemOption)) return false;
+      const [realWorkspace, realTutor] = yield* Effect.all([
+        fileSystemOption.value
+          .realPath(resolvedWorkspace)
+          .pipe(Effect.orElseSucceed(() => resolvedWorkspace)),
+        fileSystemOption.value.realPath(tutorRoot).pipe(Effect.orElseSucceed(() => tutorRoot)),
+      ]);
+      return realWorkspace === realTutor;
+    });
     return RuntimePolicyV2.of({
       resolve: Effect.fn("RuntimePolicyV2.resolve")(function* (input) {
         yield* refuseAboveCeiling(managedPolicy, input.thread);
@@ -152,31 +176,28 @@ export const layerFromProjectStore: Layer.Layer<
           instance === undefined
             ? undefined
             : (yield* instance.snapshot.getSnapshot).supportedRuntimeModes;
+        const projectOption = yield* projects.get(input.thread.projectId).pipe(
+          Effect.mapError(
+            (cause) =>
+              new RuntimePolicyResolveError({
+                projectId: input.thread.projectId,
+                providerInstanceId: input.modelSelection.instanceId,
+                cause,
+              }),
+          ),
+        );
+        const project = Option.getOrUndefined(projectOption);
         const cwd =
           input.thread.worktreePath ??
-          (yield* projects.get(input.thread.projectId).pipe(
-            Effect.mapError(
-              (cause) =>
-                new RuntimePolicyResolveError({
-                  projectId: input.thread.projectId,
-                  providerInstanceId: input.modelSelection.instanceId,
-                  cause,
-                }),
-            ),
-            Effect.flatMap(
-              Option.match({
-                onNone: () =>
-                  Effect.fail(
-                    new RuntimePolicyResolveError({
-                      projectId: input.thread.projectId,
-                      providerInstanceId: input.modelSelection.instanceId,
-                      cause: "Project not found.",
-                    }),
-                  ),
-                onSome: (project) => Effect.succeed(project.workspaceRoot),
-              }),
-            ),
-          ));
+          (project !== undefined
+            ? project.workspaceRoot
+            : yield* new RuntimePolicyResolveError({
+                projectId: input.thread.projectId,
+                providerInstanceId: input.modelSelection.instanceId,
+                cause: "Project not found.",
+              }));
+        const socraticTutor =
+          project !== undefined && (yield* isSocraticTutorWorkspaceRoot(project.workspaceRoot));
         // The turn can still run in its own cwd, as a single-folder thread does.
         const workspace = yield* workspaceFolders
           .forThread({
@@ -196,6 +217,7 @@ export const layerFromProjectStore: Layer.Layer<
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
+          ...(socraticTutor ? { socraticTutor: true } : {}),
         });
       }),
     });

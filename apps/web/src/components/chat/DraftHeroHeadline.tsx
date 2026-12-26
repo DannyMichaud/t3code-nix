@@ -2,7 +2,7 @@ import type { DraftId } from "~/composerDraftStore";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { resolveEnvironmentMachineKind, type ScopedProjectRef } from "@t3tools/contracts";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { isScratchProject, isSocraticTutorProject } from "@t3tools/client-runtime/state/projects";
 import { T, useGT, Var } from "gt-react";
 import { FolderPlusIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
@@ -16,6 +16,7 @@ import { useOrderWhileOpen } from "~/hooks/useOrderWhileOpen";
 import { moveDraftToProject } from "~/lib/moveDraftToProject";
 import { useProjectPin } from "~/hooks/useProjectGroupUpdate";
 import { useScratchProject } from "~/hooks/useScratchProject";
+import { useSocraticTutorProject } from "~/hooks/useSocraticTutorProject";
 import { isTriagePrompt } from "@t3tools/shared/triagePrompt";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import {
@@ -43,6 +44,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { InlineButton } from "../ui/button";
 import { DraftProjectName } from "./DraftProjectName";
 import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
+import { SocraticTutorDraftHero } from "./SocraticTutorDraftHero";
 import { TriageDraftHero } from "./TriageDraftHero";
 
 const ADD_PROJECT_VALUE = "add-project";
@@ -56,12 +58,18 @@ interface DraftHeroHeadlineProps {
   readonly draftId: DraftId | null;
   readonly activeProjectRef: ScopedProjectRef | null;
   readonly activeProjectTitle: string | null;
+  readonly onPickSocraticTopic?: ((topic: string) => void) | undefined;
+  readonly onTeachFromScreen?: (() => void) | undefined;
+  readonly capturingScreen?: boolean | undefined;
 }
 
 export function DraftHeroHeadline({
   draftId,
   activeProjectRef,
   activeProjectTitle,
+  onPickSocraticTopic,
+  onTeachFromScreen,
+  capturingScreen,
 }: DraftHeroHeadlineProps) {
   const gt = useGT();
   const projects = useProjects();
@@ -73,6 +81,8 @@ export function DraftHeroHeadline({
   );
   const openAddProject = () => openCommandPalette({ open: "add-project", draftId });
   const { scratchEnvironmentId, scratchWorkspaceRootFor, openScratchProject } = useScratchProject();
+  const { socraticTutorEnvironmentId, socraticTutorWorkspaceRootFor, openSocraticTutorProject } =
+    useSocraticTutorProject();
   const openProjectDraft = useNewThreadHandler();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -116,7 +126,11 @@ export function DraftHeroHeadline({
   const shouldShowProjectMenu = canChooseProject;
   const menuEntries = projectPickerEntries.filter(
     ({ targetProject }) =>
-      !isScratchProject(targetProject, scratchWorkspaceRootFor(targetProject.environmentId)),
+      !isScratchProject(targetProject, scratchWorkspaceRootFor(targetProject.environmentId)) &&
+      !isSocraticTutorProject(
+        targetProject,
+        socraticTutorWorkspaceRootFor(targetProject.environmentId),
+      ),
   );
   const activeProject =
     activeProjectRef === null
@@ -128,9 +142,21 @@ export function DraftHeroHeadline({
         ) ?? null);
   const scratchTargetEnvironmentId = scratchEnvironmentId(activeProjectRef?.environmentId ?? null);
   const scratchWorkspaceRoot = scratchWorkspaceRootFor(scratchTargetEnvironmentId);
+  const socraticTutorTargetEnvironmentId = socraticTutorEnvironmentId(
+    activeProjectRef?.environmentId ?? null,
+  );
+  const socraticTutorWorkspaceRoot = socraticTutorWorkspaceRootFor(
+    socraticTutorTargetEnvironmentId,
+  );
   const isScratchDraft =
     activeProject !== null &&
     isScratchProject(activeProject, scratchWorkspaceRootFor(activeProject.environmentId));
+  const isSocraticTutorDraft =
+    activeProject !== null &&
+    isSocraticTutorProject(
+      activeProject,
+      socraticTutorWorkspaceRootFor(activeProject.environmentId),
+    );
 
   // Pinning from a row keeps rows in place while the picker is open.
   const pickerItems: readonly PickerItem[] = useOrderWhileOpen(
@@ -187,6 +213,21 @@ export function DraftHeroHeadline({
     selectProject(project);
     return true;
   };
+  const startSocraticTutor = async (): Promise<boolean> => {
+    if (socraticTutorTargetEnvironmentId === null || isSocraticTutorDraft) {
+      return false;
+    }
+    const request = Symbol("socratic-tutor");
+    pendingScratchRef.current = request;
+    const requestedTarget = draftTargetKey();
+    const project = await openSocraticTutorProject(socraticTutorTargetEnvironmentId);
+    if (!project || pendingScratchRef.current !== request || draftTargetKey() !== requestedTarget) {
+      return false;
+    }
+    pendingScratchRef.current = null;
+    selectProject(project);
+    return true;
+  };
 
   const projectSelector = shouldShowProjectMenu ? (
     <Combobox
@@ -230,12 +271,16 @@ export function DraftHeroHeadline({
         >
           <DraftProjectName
             value={
-              isScratchDraft ? gt("No project") : (activeProjectTitle ?? gt("Choose a project"))
+              isScratchDraft
+                ? gt("No project")
+                : isSocraticTutorDraft
+                  ? gt("Socratic Tutor")
+                  : (activeProjectTitle ?? gt("Choose a project"))
             }
             singleLine
           />
         </TooltipTrigger>
-        {activeProjectTitle && !isScratchDraft ? (
+        {activeProjectTitle && !isScratchDraft && !isSocraticTutorDraft ? (
           <TooltipPopup side="top">{activeProjectTitle}</TooltipPopup>
         ) : null}
       </Tooltip>
@@ -335,6 +380,25 @@ export function DraftHeroHeadline({
       </Tooltip>
     ) : null;
 
+  const orStartSocraticTutor =
+    socraticTutorWorkspaceRoot !== null &&
+    !isSocraticTutorDraft &&
+    (hasResolvedProject || canChooseProject) ? (
+      <InlineButton
+        tone="muted"
+        className="pointer-events-auto"
+        onClick={() =>
+          void startSocraticTutor().then((started) => {
+            if (started) {
+              document.querySelector<HTMLElement>("[data-draft-project-trigger]")?.focus();
+            }
+          })
+        }
+      >
+        <T>Socratic Tutor</T>
+      </InlineButton>
+    ) : null;
+
   if (isScratchDraft && isTriageDraftPrompt) {
     const environment = environments.find(
       (entry) => entry.environmentId === activeProject.environmentId,
@@ -343,6 +407,18 @@ export function DraftHeroHeadline({
       <TriageDraftHero
         machineLabel={environment?.label ?? null}
         serverVersion={environment?.serverConfig?.environment.serverVersion ?? null}
+      />
+    );
+  }
+
+  if (isSocraticTutorDraft) {
+    return (
+      <SocraticTutorDraftHero
+        projectSelector={projectSelector}
+        orStartWithoutProject={orStartWithoutProject}
+        onPickStarterTopic={onPickSocraticTopic}
+        onTeachFromScreen={onTeachFromScreen}
+        capturingScreen={capturingScreen}
       />
     );
   }
@@ -366,9 +442,15 @@ export function DraftHeroHeadline({
           )}
         </h1>
       )}
-      {scratchWorkspaceRoot === null ? null : (
-        <p className="mt-2 flex h-6 w-full items-center justify-center text-sm">
+      {scratchWorkspaceRoot === null && socraticTutorWorkspaceRoot === null ? null : (
+        <p className="mt-2 flex h-6 w-full items-center justify-center gap-1.5 text-sm">
           {isScratchDraft ? projectSelector : orStartWithoutProject}
+          {orStartSocraticTutor && (isScratchDraft || orStartWithoutProject) ? (
+            <span aria-hidden className="text-muted-foreground">
+              ·
+            </span>
+          ) : null}
+          {orStartSocraticTutor}
         </p>
       )}
     </div>

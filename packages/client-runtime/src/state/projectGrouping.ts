@@ -14,6 +14,7 @@ import { mFallback, msg } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
 
 const SCRATCH_PROJECT_SCOPE_KEY = "\0no-project";
+const SOCRATIC_TUTOR_PROJECT_SCOPE_KEY = "\0socratic-tutor";
 
 export interface ProjectGroupingSettings {
   readonly sidebarProjectGroupingMode: SidebarProjectGroupingMode;
@@ -148,7 +149,12 @@ function deriveRepositoryScopedKey(
 function deriveLogicalProjectKey(
   project: Pick<
     EnvironmentProject,
-    "environmentId" | "id" | "workspaceRoot" | "repositoryIdentity" | "isScratch"
+    | "environmentId"
+    | "id"
+    | "workspaceRoot"
+    | "repositoryIdentity"
+    | "isScratch"
+    | "isSocraticTutor"
   >,
   options?: {
     readonly groupingMode?: SidebarProjectGroupingMode;
@@ -156,6 +162,9 @@ function deriveLogicalProjectKey(
   },
 ): string {
   if (options?.groupScratchProjects && project.isScratch) return SCRATCH_PROJECT_SCOPE_KEY;
+  if (options?.groupScratchProjects && project.isSocraticTutor) {
+    return SOCRATIC_TUTOR_PROJECT_SCOPE_KEY;
+  }
   const groupingMode = options?.groupingMode ?? "repository";
   if (groupingMode === "separate") {
     return derivePhysicalProjectKey(project);
@@ -171,7 +180,12 @@ function deriveLogicalProjectKey(
 export function deriveLogicalProjectKeyFromSettings(
   project: Pick<
     EnvironmentProject,
-    "environmentId" | "id" | "workspaceRoot" | "repositoryIdentity" | "isScratch"
+    | "environmentId"
+    | "id"
+    | "workspaceRoot"
+    | "repositoryIdentity"
+    | "isScratch"
+    | "isSocraticTutor"
   >,
   settings: ProjectGroupingSettings,
   options?: { readonly groupScratchProjects?: boolean },
@@ -427,13 +441,15 @@ export function buildProjectGroups<TProject extends EnvironmentProject>(
       label:
         input.groupScratchProjects && representative.isScratch
           ? resolve(msg("No project"))
-          : members.length > 1
-            ? deriveProjectGroupLabel({
-                groupKey: key,
-                representative,
-                members: members.map((member) => member.project),
-              })
-            : representative.title,
+          : input.groupScratchProjects && representative.isSocraticTutor
+            ? resolve(msg("Socratic Tutor"))
+            : members.length > 1
+              ? deriveProjectGroupLabel({
+                  groupKey: key,
+                  representative,
+                  members: members.map((member) => member.project),
+                })
+              : representative.title,
       representative,
       members,
       memberProjectRefs: projectRefsByLogicalKey.get(key) ?? [],

@@ -2530,6 +2530,192 @@ describe("OrchestratorMcpService provider resolution", () => {
         ]);
       }),
     );
+
+    it.effect(
+      "attaches cross-provider model catalog guidance, pins cataloged models, and honors project overrides",
+      () =>
+        Effect.gen(function* () {
+          const claudeInstanceId = ProviderInstanceId.make("claudeAgent");
+          const providers: ReadonlyArray<ServerProvider> = [
+            {
+              ...providerSnapshot({
+                instanceId: claudeInstanceId,
+                driver: ProviderDriverKind.make("claudeAgent"),
+                model: "claude-opus-5-5",
+              }),
+              models: [
+                {
+                  slug: "claude-opus-5-5",
+                  name: "Claude Opus 5.5",
+                  isCustom: false,
+                  capabilities: null,
+                },
+                {
+                  slug: "claude-sonnet-5",
+                  name: "Claude Sonnet 5",
+                  isCustom: false,
+                  capabilities: null,
+                },
+              ],
+            },
+            {
+              ...providerSnapshot({
+                instanceId: opencodeInstanceId,
+                driver: ProviderDriverKind.make("opencode"),
+                model: "oc/m01",
+              }),
+              models: [
+                ...Array.from({ length: 10 }, (_, index) => {
+                  const n = String(index + 1).padStart(2, "0");
+                  return {
+                    slug: `oc/m${n}`,
+                    name: `oc/m${n}`,
+                    isCustom: false,
+                    capabilities: null,
+                  };
+                }),
+                {
+                  slug: "anthropic/claude-opus-5-5",
+                  name: "Anthropic Opus 5.5",
+                  isCustom: false,
+                  capabilities: null,
+                },
+                { slug: "openai/astra", name: "Astra", isCustom: false, capabilities: null },
+              ],
+            },
+          ];
+
+          const readCapabilities = (
+            settingsPatch: Parameters<typeof ServerSettings.layerTest>[0],
+          ) =>
+            Effect.gen(function* () {
+              const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+              return yield* service.capabilities(scope);
+            }).pipe(
+              Effect.provide(
+                layerOrchestratorService.pipe(
+                  Layer.provide(
+                    Layer.mergeAll(
+                      NodeServices.layer,
+                      NodeCrypto.layer,
+                      Layer.mock(ThreadManagementService.ThreadManagementService)({
+                        getThreadRecords: () =>
+                          Effect.succeed(
+                            parentProjection([], {
+                              instanceId: claudeInstanceId,
+                              model: "claude-sonnet-5",
+                            }),
+                          ),
+                      }),
+                      ServerSettings.layerTest(settingsPatch),
+                      providerRegistryLayer(providers),
+                      adapterRegistryLayer([claudeInstanceId, opencodeInstanceId]),
+                      Layer.mock(ProjectService.ProjectService)({
+                        getById: () => Effect.succeedNone,
+                      }),
+                      Layer.mock(SecretRequests.SecretRequests)({}),
+                      Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+                      Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+                    ),
+                  ),
+                ),
+              ),
+            );
+
+          const globalResult = yield* readCapabilities({
+            modelCatalog: {
+              notes: "Verify proposals before implementing.",
+              entries: [
+                {
+                  id: "opus",
+                  model: "opus 5.5",
+                  summary: "Great visual taste",
+                  useFor: ["UI and UX", "Stylized 2D and 3D"],
+                  avoidFor: ["AI work"],
+                  caveats: "",
+                },
+                {
+                  id: "astra",
+                  model: "astra",
+                  summary: "Highest raw capability",
+                  useFor: [],
+                  avoidFor: [],
+                  caveats: "Overengineers; never take suggestions at face value.",
+                },
+              ],
+            },
+          });
+
+          assert.equal(globalResult.orchestrationNotes, "Verify proposals before implementing.");
+          const claudeOpus = globalResult.providers[0]?.models.find(
+            (model) => model.id === "claude-opus-5-5",
+          );
+          assert.deepEqual(claudeOpus?.guidance, {
+            summary: "Great visual taste",
+            useFor: ["UI and UX", "Stylized 2D and 3D"],
+            avoidFor: ["AI work"],
+          });
+          // Both cataloged models past OpenCode's 8-model short list are pinned and carry guidance.
+          const openCodeModels = globalResult.providers[1]?.models ?? [];
+          assert.deepEqual(
+            openCodeModels.find((model) => model.id === "anthropic/claude-opus-5-5")?.guidance,
+            {
+              summary: "Great visual taste",
+              useFor: ["UI and UX", "Stylized 2D and 3D"],
+              avoidFor: ["AI work"],
+            },
+          );
+          assert.deepEqual(openCodeModels.find((model) => model.id === "openai/astra")?.guidance, {
+            summary: "Highest raw capability",
+            caveats: "Overengineers; never take suggestions at face value.",
+          });
+
+          const overriddenResult = yield* readCapabilities({
+            modelCatalog: {
+              notes: "Global notes",
+              entries: [
+                {
+                  id: "opus",
+                  model: "opus 5.5",
+                  summary: "Global summary",
+                  useFor: ["UI"],
+                  avoidFor: [],
+                  caveats: "",
+                },
+              ],
+            },
+            projectSettingsOverrides: {
+              [projectId]: {
+                modelCatalog: {
+                  notes: "Project-specific notes",
+                  entries: [
+                    {
+                      id: "opus",
+                      model: "opus 5.5",
+                      summary: "Project override summary",
+                      useFor: ["Shader art"],
+                      avoidFor: ["Backend logic"],
+                      caveats: "Keep diffs minimal.",
+                    },
+                  ],
+                },
+              },
+            },
+          });
+
+          assert.equal(overriddenResult.orchestrationNotes, "Project-specific notes");
+          assert.deepEqual(
+            overriddenResult.providers[0]?.models.find((model) => model.id === "claude-opus-5-5")
+              ?.guidance,
+            {
+              summary: "Project override summary",
+              useFor: ["Shader art"],
+              avoidFor: ["Backend logic"],
+              caveats: "Keep diffs minimal.",
+            },
+          );
+        }),
+    );
   });
 
   it.effect.each(["already advertised", "newly advertised", "still unavailable"] as const)(

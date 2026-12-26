@@ -1,4 +1,5 @@
 import type { AgentFeedbackMode } from "@t3tools/contracts";
+import { SOCRATIC_TUTOR_INSTRUCTIONS } from "@t3tools/shared/socraticTutor";
 
 import type { ProviderAdapterV2RuntimePolicy } from "./ProviderAdapter.ts";
 
@@ -24,8 +25,10 @@ export function buildRuntimeInstructions(runtime: {
   readonly reasoningEffort?: string | undefined;
   /** False when the session's system prompt already carries the linking instructions. */
   readonly pullRequestLinking?: boolean;
-  /** Adds the folder list of a multi-folder thread. */
-  readonly runtimePolicy?: Pick<ProviderAdapterV2RuntimePolicy, "cwd" | "workspace"> | undefined;
+  /** Adds the folder list of a multi-folder thread and Socratic Tutor instructions when active. */
+  readonly runtimePolicy?:
+    | Pick<ProviderAdapterV2RuntimePolicy, "cwd" | "workspace" | "socraticTutor">
+    | undefined;
 }): string {
   const harness = toSingleLine(runtime.harness);
   const model = toSingleLine(runtime.model ?? "");
@@ -40,11 +43,26 @@ export function buildRuntimeInstructions(runtime: {
   const feedback = feedbackLine ? `\n${feedbackLine}` : "";
   const workspace =
     runtime.runtimePolicy === undefined ? "" : buildWorkspaceInstructions(runtime.runtimePolicy);
+  const socraticTutor =
+    runtime.runtimePolicy === undefined
+      ? ""
+      : buildSocraticTutorInstructions(runtime.runtimePolicy);
   const linked =
     runtime.pullRequestLinking === false
       ? runtimeInfo
       : `${runtimeInfo}\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`;
-  return [linked + feedback, ...(workspace === "" ? [] : [workspace])].join("\n\n");
+  return [
+    linked + feedback,
+    ...(workspace === "" ? [] : [workspace]),
+    ...(socraticTutor === "" ? [] : [socraticTutor]),
+  ].join("\n\n");
+}
+
+export function buildSocraticTutorInstructions(
+  runtimePolicy: Pick<ProviderAdapterV2RuntimePolicy, "socraticTutor">,
+): string {
+  if (runtimePolicy.socraticTutor !== true) return "";
+  return `<socratic_tutor_instructions>\n${SOCRATIC_TUTOR_INSTRUCTIONS}\n</socratic_tutor_instructions>`;
 }
 
 function toSingleLine(value: string): string {

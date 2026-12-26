@@ -1,5 +1,8 @@
 export const BUILT_IN_THEME_IDS = ["t3-chat", "grove", "ocean", "ember", "iris"] as const;
 
+/** Fork-specific web/desktop built-in themes kept separate from mobile Uniwind generation. */
+export const FORK_BUILT_IN_THEME_IDS = ["gruvbox", "openstars"] as const;
+
 export const MOBILE_DEFAULT_THEME_ID = "t3-code";
 
 export const MOBILE_THEME_IDS = [MOBILE_DEFAULT_THEME_ID, ...BUILT_IN_THEME_IDS] as const;
@@ -10,7 +13,7 @@ export const RESERVED_THEME_IDS: ReadonlySet<string> = new Set([
   "light",
   "dark",
   ...BUILT_IN_THEME_IDS,
-  "gruvbox",
+  ...FORK_BUILT_IN_THEME_IDS,
   "t3-chat-dark",
   "gruvbox-dark",
   "t3-grove",
@@ -980,6 +983,77 @@ export const GRUVBOX_THEME: ThemeDefinition = {
     terminalScrollbar: "oklch(0.410976 0.011527 51.866)",
     terminalScrollbarHover: "oklch(0.48184 0.01808 61.042)",
   },
+};
+
+/** Deep cosmic navy and starlight cyan theme crafted for the OpenStars instance. */
+export const OPENSTARS_THEME: ThemeDefinition = {
+  id: "openstars",
+  label: "OpenStars Space",
+  appearance: "dark",
+  colors: {
+    canvas: "oklch(0.177334 0.034113 269.559)",
+    chrome: "oklch(0.177334 0.034113 269.559)",
+    toolbar: "oklch(0.191988 0.039689 269.192)",
+    toolbarForeground: "oklch(0.946903 0.019527 260.17)",
+    toolbarBorder: "oklch(0.328332 0.066383 267.662)",
+    toolbarControl: "oklch(0.250253 0.052939 268.486)",
+    toolbarControlForeground: "oklch(0.946903 0.019527 260.17)",
+    toolbarControlHover: "oklch(0.301401 0.065588 268.054)",
+    surface: "oklch(0.214197 0.042856 268.675)",
+    surfaceRaised: "oklch(0.258335 0.054723 267.651)",
+    surfaceOverlay: "oklch(0.309127 0.067282 267.425)",
+    text: "oklch(0.946903 0.019527 260.17)",
+    textMuted: "oklch(0.727362 0.057653 264.616)",
+    border: "oklch(0.340333 0.069535 267.376)",
+    input: "oklch(0.280424 0.061067 268.02)",
+    focus: "oklch(0.822985 0.121937 223.527)",
+    accent: "oklch(0.822985 0.121937 223.527)",
+    accentForeground: "oklch(0.174019 0.033769 261.866)",
+    secondary: "oklch(0.301401 0.065588 268.054)",
+    secondaryForeground: "oklch(0.946903 0.019527 260.17)",
+    muted: "oklch(0.258335 0.054723 267.651)",
+    mutedForeground: "oklch(0.727362 0.057653 264.616)",
+    placeholder: "oklch(0.640505 0.065659 265.259)",
+    secondaryLabel: "oklch(0.727362 0.057653 264.616)",
+    iconMuted: "oklch(0.70564 0.060877 265.477)",
+    error: "oklch(0.695929 0.166266 15.689)",
+    errorForeground: "oklch(0.177334 0.034113 269.559)",
+    errorSurface: "oklch(0.23976 0.041973 338.246)",
+    warning: "oklch(0.836469 0.138916 83.936)",
+    warningForeground: "oklch(0.177334 0.034113 269.559)",
+    warningSurface: "oklch(0.268199 0.018302 77.847)",
+    update: "oklch(0.816562 0.142324 167.275)",
+    updateForeground: "oklch(0.183056 0.021281 231.002)",
+    updateSurface: "oklch(0.26963 0.030053 217.394)",
+    accentSurface: "oklch(0.316653 0.063671 258.568)",
+    accentSurfaceForeground: "oklch(0.949533 0.033748 222.615)",
+    messageSurface: "oklch(0.228225 0.048156 268.495)",
+    messageForeground: "oklch(0.946903 0.019527 260.17)",
+    messageAction: "oklch(0.822985 0.121937 223.527)",
+    messageActionForeground: "oklch(0.174019 0.033769 261.866)",
+    messageActionHover: "oklch(0.860895 0.100499 220.111)",
+    codeBackground: "oklch(0.200603 0.041599 267.969)",
+    codeForeground: "oklch(0.931567 0.025455 261.145)",
+    searchMatchBackground: "oklch(0.406182 0.101762 268.215)",
+    searchMatchForeground: "oklch(0.97122 0.013643 258.345)",
+    searchMatchActiveBackground: "oklch(0.836469 0.138916 83.936)",
+    searchMatchActiveForeground: "oklch(0.177334 0.034113 269.559)",
+    sidebar: "oklch(0.196348 0.039487 269.289)",
+    sidebarForeground: "oklch(0.946903 0.019527 260.17)",
+    sidebarMutedForeground: "oklch(0.711377 0.061149 264.537)",
+    sidebarControlSurface: "oklch(0.254284 0.054915 267.587)",
+    sidebarRowHover: "oklch(0.283655 0.06129 266.977)",
+    sidebarRowActive: "oklch(0.322021 0.074093 266.77)",
+    sidebarRowSelected: "oklch(0.302124 0.071366 266.896)",
+    sidebarBorder: "oklch(0.328332 0.066383 267.662)",
+    terminalBackground: "oklch(0.166799 0.030614 268.011)",
+    terminalForeground: "oklch(0.946903 0.019527 260.17)",
+    terminalCursor: "oklch(0.822985 0.121937 223.527)",
+    terminalSelection: "oklch(0.389073 0.096366 267.477)",
+    terminalScrollbar: "oklch(0.369036 0.078749 267.404)",
+    terminalScrollbarHover: "oklch(0.449699 0.095283 267.65)",
+  },
+  sidebarArtwork: true,
 };
 
 export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
