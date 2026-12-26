@@ -4,8 +4,8 @@ import {
   MAX_MODEL_CATALOG_NOTES_LENGTH,
   type ModelCatalog,
   type ModelCatalogEntry,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/modelCatalog";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
 import { useId, useRef, useState } from "react";
@@ -64,7 +64,7 @@ function CatalogEntryEditor({
 
   const selectedProviderLabel =
     draft.providerInstanceId === ALL_PROVIDERS_VALUE
-      ? gt("All providers")
+      ? gt`All providers`
       : (providerOptions.find((option) => option.id === draft.providerInstanceId)?.label ??
         draft.providerInstanceId);
 
@@ -93,7 +93,7 @@ function CatalogEntryEditor({
             size="sm"
             list={suggestionsListId}
             value={draft.model}
-            placeholder={gt("e.g. opus-5.5, astra, claude-sonnet-4-6")}
+            placeholder={gt`e.g. opus-5.5, astra, claude-sonnet-4-6`}
             spellCheck={false}
             onChange={(event) => {
               setError(null);
@@ -113,7 +113,7 @@ function CatalogEntryEditor({
               setDraft((current) => ({ ...current, providerInstanceId: value }));
             }}
           >
-            <SelectTrigger size="sm" aria-label={gt("Provider scope")}>
+            <SelectTrigger size="sm" aria-label={gt`Provider scope`}>
               <SelectValue>{selectedProviderLabel}</SelectValue>
             </SelectTrigger>
             <SelectPopup>
@@ -141,7 +141,7 @@ function CatalogEntryEditor({
           id={`${idPrefix}-summary`}
           size="sm"
           value={draft.summary}
-          placeholder={gt("e.g. Highest raw capability, strong frontend taste, fast for grep")}
+          placeholder={gt`e.g. Highest raw capability, strong frontend taste, fast for grep`}
           onChange={(event) => {
             setError(null);
             setDraft((current) => ({ ...current, summary: event.target.value }));
@@ -161,7 +161,7 @@ function CatalogEntryEditor({
             id={`${idPrefix}-use-for`}
             size="sm"
             value={draft.useForText}
-            placeholder={gt("UI and UX, stylized 2D and 3D")}
+            placeholder={gt`UI and UX, stylized 2D and 3D`}
             onChange={(event) => {
               setError(null);
               setDraft((current) => ({ ...current, useForText: event.target.value }));
@@ -179,7 +179,7 @@ function CatalogEntryEditor({
             id={`${idPrefix}-avoid-for`}
             size="sm"
             value={draft.avoidForText}
-            placeholder={gt("AI work, database migrations")}
+            placeholder={gt`AI work, database migrations`}
             onChange={(event) => {
               setError(null);
               setDraft((current) => ({ ...current, avoidForText: event.target.value }));
@@ -200,9 +200,7 @@ function CatalogEntryEditor({
           size="sm"
           rows={3}
           value={draft.caveats}
-          placeholder={gt(
-            "e.g. Overengineers: do not take architectural suggestions at face value; simplify before adopting.",
-          )}
+          placeholder={gt`e.g. Overengineers: do not take architectural suggestions at face value; simplify before adopting.`}
           onChange={(event) => {
             setError(null);
             setDraft((current) => ({ ...current, caveats: event.target.value }));
@@ -265,14 +263,12 @@ function ScopedModelCatalogSettings({ providers, readOnly = false }: ModelCatalo
       <SettingsRow
         serverScoped
         settingKeys={["modelCatalog"]}
-        title={gt("Orchestration guidance")}
-        description={gt(
-          "Shared with orchestrating models via orchestrator_capabilities across all projects, and overridable per project. Comma-separate Use for and Avoid for items.",
-        )}
+        title={gt`Orchestration guidance`}
+        description={gt`Shared with orchestrating models via orchestrator_capabilities across all projects, and overridable per project. Comma-separate Use for and Avoid for items.`}
         resetAction={
           !readOnly && hasContent ? (
             <SettingResetButton
-              ariaLabel={gt("Clear model catalog")}
+              ariaLabel={gt`Clear model catalog`}
               onClick={() => {
                 setEditing(null);
                 saveCatalog(DEFAULT_MODEL_CATALOG);
@@ -317,8 +313,8 @@ function ScopedModelCatalogSettings({ providers, readOnly = false }: ModelCatalo
               defaultValue={mixed ? "" : catalog.notes}
               placeholder={
                 mixed
-                  ? gt("Mixed across selected targets. Enter notes to apply to all.")
-                  : gt("Optional cross-model routing or review rules applied to every delegation.")
+                  ? gt`Mixed across selected targets. Enter notes to apply to all.`
+                  : gt`Optional cross-model routing or review rules applied to every delegation.`
               }
               onChange={() => {
                 notesEdited.current = true;
@@ -385,7 +381,7 @@ function ScopedModelCatalogSettings({ providers, readOnly = false }: ModelCatalo
                 }
                 const scopeLabel =
                   entry.providerInstanceId === undefined
-                    ? gt("All providers")
+                    ? gt`All providers`
                     : (providerLabelById.get(entry.providerInstanceId) ?? entry.providerInstanceId);
 
                 return (
@@ -407,7 +403,7 @@ function ScopedModelCatalogSettings({ providers, readOnly = false }: ModelCatalo
                           <Button
                             size="icon-xs"
                             variant="ghost-muted"
-                            aria-label={gt("Edit {model}", { model: entry.model })}
+                            aria-label={gt`Edit ${{ model: entry.model }}`}
                             onClick={() =>
                               setEditing({ draft: draftFromCatalogEntry(entry), isNew: false })
                             }
@@ -417,7 +413,7 @@ function ScopedModelCatalogSettings({ providers, readOnly = false }: ModelCatalo
                           <Button
                             size="icon-xs"
                             variant="ghost-muted"
-                            aria-label={gt("Remove {model}", { model: entry.model })}
+                            aria-label={gt`Remove ${{ model: entry.model }}`}
                             onClick={() => saveCatalog(removeCatalogEntry(catalog, entry.id))}
                           >
                             <Trash2Icon className="size-3.5" />

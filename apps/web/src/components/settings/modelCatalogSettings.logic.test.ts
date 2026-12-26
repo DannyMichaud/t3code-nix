@@ -1,6 +1,8 @@
-import { DEFAULT_MODEL_CATALOG, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
+import { DEFAULT_MODEL_CATALOG } from "@t3tools/contracts/modelCatalog";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
-import { m } from "../../i18n/messages";
+import { mSource as m } from "gt-react";
 import {
   ALL_PROVIDERS_VALUE,
   collectModelSuggestions,

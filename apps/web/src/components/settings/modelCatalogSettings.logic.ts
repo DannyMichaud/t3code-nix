@@ -5,11 +5,11 @@ import {
   MAX_MODEL_CATALOG_SUMMARY_LENGTH,
   MAX_MODEL_CATALOG_TAG_LENGTH,
   MAX_MODEL_CATALOG_TAGS,
-  ProviderInstanceId,
   type ModelCatalog,
   type ModelCatalogEntry,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/modelCatalog";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { msg } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
 import { randomUUID } from "../../lib/utils";

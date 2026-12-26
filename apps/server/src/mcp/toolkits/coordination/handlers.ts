@@ -1,4 +1,5 @@
-import { OrchestratorMcpFailure, type ProjectCoordinationEntry } from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import type { ProjectCoordinationEntry } from "@t3tools/contracts/projectCoordination";
 import * as Effect from "effect/Effect";
 
 import * as ProjectCoordinationService from "../../../project/ProjectCoordinationService.ts";

@@ -4,7 +4,7 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   PHASE_LABEL,
   PHASE_TRACK,
@@ -16,14 +16,13 @@ import {
 } from "@t3tools/shared/socraticTutor";
 import { RegistryContext } from "@effect/atom-react";
 import * as DateTime from "effect/DateTime";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { CheckIcon, CrosshairIcon, FileDownIcon, GraduationCapIcon } from "lucide-react";
 import { useContext, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { useThreadProjection } from "~/state/entities";
 import { projectEnvironment } from "~/state/projects";
@@ -65,11 +64,11 @@ function SkillRow({ skill }: { readonly skill: SubskillState }) {
         {marker === "focus" ? (
           <CrosshairIcon
             className="size-3.5 shrink-0 text-warning"
-            aria-label={gt("Current focus")}
+            aria-label={gt`Current focus`}
           />
         ) : null}
         {marker === "mastered" ? (
-          <CheckIcon className="size-3.5 shrink-0 text-success" aria-label={gt("Mastered")} />
+          <CheckIcon className="size-3.5 shrink-0 text-success" aria-label={gt`Mastered`} />
         ) : null}
         <span className="min-w-0 flex-1 truncate font-medium text-foreground">{skill.name}</span>
         <span className="shrink-0 font-mono text-2xs text-muted-foreground tabular-nums">
@@ -150,6 +149,7 @@ export function SocraticMasteryPanel({
   readonly threadTitle: string;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const registry = useContext(RegistryContext);
   const [exporting, setExporting] = useState(false);
   const { state, hasMessages } = useSocraticTutorThreadState(threadRef, threadTitle);
@@ -172,7 +172,7 @@ export function SocraticMasteryPanel({
         toastManager.add(
           stackedThreadToast({
             type: "success",
-            title: gt("Exported to Obsidian"),
+            title: gt`Exported to Obsidian`,
             description: result.value.path,
           }),
         );
@@ -180,7 +180,7 @@ export function SocraticMasteryPanel({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Could not export to Obsidian"),
+            title: gt`Could not export to Obsidian`,
             description:
               thrownErrorMessage(squashAtomCommandFailure(result), m) ??
               m(msg("An error occurred.")),
@@ -223,7 +223,7 @@ export function SocraticMasteryPanel({
 
           <ol
             className="grid grid-cols-4 gap-1.5"
-            aria-label={gt("Phase: {phase}", { phase: PHASE_LABEL[state.phase] })}
+            aria-label={gt`Phase: ${{ phase: PHASE_LABEL[state.phase] }}`}
           >
             {PHASE_TRACK.map((entry, index) => {
               const isDone = index < currentPhaseIndex;

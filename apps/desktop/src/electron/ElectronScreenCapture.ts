@@ -1,5 +1,5 @@
-// @effect-diagnostics globalTimers:off -- Compositor frame delay before Niri screen capture.
-// @effect-diagnostics nodeBuiltinImport:off -- Runs Niri CLI and reads temporary screenshot in Electron main process.
+// oxlint-disable effecttsgo/global-timers -- Compositor frame delay before Niri screen capture.
+// oxlint-disable effecttsgo/node-builtin-import -- Runs Niri CLI and reads temporary screenshot in Electron main process.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";

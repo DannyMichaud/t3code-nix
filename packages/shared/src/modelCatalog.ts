@@ -1,9 +1,6 @@
-import type {
-  ModelCatalog,
-  ModelCatalogEntry,
-  OrchestratorMcpModelGuidance,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+import type { ModelCatalog, ModelCatalogEntry } from "@t3tools/contracts/modelCatalog";
+import type { OrchestratorMcpModelGuidance } from "@t3tools/contracts/orchestratorMcp";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 export interface ModelCatalogCandidate {
   readonly slug: string;

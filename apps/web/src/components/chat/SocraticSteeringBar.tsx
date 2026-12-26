@@ -19,7 +19,7 @@ export function SocraticSteeringBar(props: {
   return (
     <div
       className="mb-1.5 flex flex-wrap items-center gap-1.5 px-1"
-      aria-label={gt("Socratic Tutor controls")}
+      aria-label={gt`Socratic Tutor controls`}
     >
       {STEERING_ACTIONS.map((action) => (
         <Button
@@ -40,7 +40,7 @@ export function SocraticSteeringBar(props: {
           variant="outline"
           disabled={props.disabled || props.capturingScreen}
           onClick={() => props.onCaptureScreen?.()}
-          aria-label={gt("Capture what is on your screen for this turn")}
+          aria-label={gt`Capture what is on your screen for this turn`}
         >
           {props.capturingScreen ? (
             <LoaderCircleIcon className="size-3 animate-spin" />

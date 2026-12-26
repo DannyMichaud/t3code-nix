@@ -1,8 +1,15 @@
 import {
-  clampedPositiveInt,
   NonNegativeInt,
+  ProjectId,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  clampedPositiveInt,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
+} from "@t3tools/contracts/orchestratorMcp";
+import {
   PROJECT_COORDINATION_MAX_CLAIMED_PATHS,
   PROJECT_COORDINATION_MESSAGE_MAX_CHARS,
   PROJECT_COORDINATION_SUMMARY_MAX_CHARS,
@@ -11,12 +18,11 @@ import {
   ProjectCoordinationMessage,
   ProjectCoordinationMessageId,
   ProjectCoordinationWarning,
-  ProjectId,
-  ThreadId,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/projectCoordination";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectCoordinationService from "../../../project/ProjectCoordinationService.ts";

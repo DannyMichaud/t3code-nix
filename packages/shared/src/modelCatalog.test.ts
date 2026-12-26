@@ -1,4 +1,5 @@
-import { ProviderInstanceId, type ModelCatalog } from "@t3tools/contracts";
+import type { ModelCatalog } from "@t3tools/contracts/modelCatalog";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 import {
   hasMatchingModelCatalogEntry,

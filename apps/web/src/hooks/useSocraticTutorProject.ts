@@ -8,13 +8,12 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId } from "@t3tools/contracts";
-import type { AtomRegistry } from "effect/reactivity";
-import { msg } from "gt-react";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { getMessages, msg } from "gt-react";
 import { useContext } from "react";
 
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
 import {
   type EnvironmentPresentation,
   useEnvironments,
@@ -23,11 +22,12 @@ import {
 import { projectEnvironment } from "~/state/projects";
 import { type NewThreadHandler, useNewThreadHandler } from "./useHandleNewThread";
 
-function reportSocraticTutorFailure(title: string, error: unknown) {
+async function reportSocraticTutorFailure(error: unknown, title?: string) {
+  const m = await getMessages();
   toastManager.add(
     stackedThreadToast({
       type: "error",
-      title,
+      title: title ?? m(msg("Could not start Socratic Tutor")),
       description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
     }),
   );
@@ -66,7 +66,7 @@ function createSocraticTutorProjectActions(input: {
 
   const openSocraticTutorProject = async (
     environmentId: EnvironmentId,
-    failureTitle = m(msg("Could not start Socratic Tutor")),
+    failureTitle?: string,
   ): Promise<EnvironmentProject | null> => {
     const command = projectEnvironment.openSocraticTutor;
     const result = await runAtomCommand(
@@ -77,7 +77,7 @@ function createSocraticTutorProjectActions(input: {
     );
     if (result._tag === "Success") return result.value;
     if (!isAtomCommandInterrupted(result)) {
-      reportSocraticTutorFailure(failureTitle, squashAtomCommandFailure(result));
+      await reportSocraticTutorFailure(squashAtomCommandFailure(result), failureTitle);
     }
     return null;
   };
@@ -87,9 +87,7 @@ function createSocraticTutorProjectActions(input: {
     if (project) {
       await input
         .handleNewThread(scopeProjectRef(project.environmentId, project.id))
-        .catch((error: unknown) =>
-          reportSocraticTutorFailure(m(msg("Could not start Socratic Tutor")), error),
-        );
+        .catch((error: unknown) => reportSocraticTutorFailure(error));
     }
   };
 

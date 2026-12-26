@@ -1,19 +1,19 @@
+import { IsoDateTime, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ShellThreadStatus,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import {
-  IsoDateTime,
   PROJECT_COORDINATION_MAX_CLAIMED_PATHS,
   PROJECT_COORDINATION_MESSAGE_MAX_CHARS,
   PROJECT_COORDINATION_PATH_MAX_CHARS,
   PROJECT_COORDINATION_SUMMARY_MAX_CHARS,
   ProjectCoordinationMessageId,
-  ProjectId,
-  ThreadId,
-  type OrchestrationV2ShellThreadStatus,
-  type OrchestrationV2ThreadShell,
   type ProjectCoordinationEntry,
   type ProjectCoordinationMessage,
   type ProjectCoordinationSnapshot,
   type ProjectCoordinationWarning,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/projectCoordination";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

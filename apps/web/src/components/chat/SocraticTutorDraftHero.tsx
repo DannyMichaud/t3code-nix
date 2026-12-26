@@ -38,7 +38,7 @@ export function SocraticTutorDraftHero(props: {
       <div className="pointer-events-auto mt-3 flex flex-wrap items-center justify-center gap-2">
         <div
           role="radiogroup"
-          aria-label={gt("Target mastery")}
+          aria-label={gt`Target mastery`}
           className="inline-flex items-center rounded-lg border border-border/70 bg-muted/40 p-0.5 text-xs"
         >
           {([4, 5] as const satisfies ReadonlyArray<SocraticTargetMastery>).map((level) => {
@@ -71,7 +71,7 @@ export function SocraticTutorDraftHero(props: {
             variant="outline"
             disabled={props.capturingScreen === true}
             onClick={() => props.onTeachFromScreen?.()}
-            aria-label={gt("Capture what is on your screen and start a Socratic diagnostic")}
+            aria-label={gt`Capture what is on your screen and start a Socratic diagnostic`}
           >
             {props.capturingScreen ? (
               <LoaderCircleIcon className="size-3.5 animate-spin" />

@@ -1,11 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, describe, it } from "@effect/vitest";
-import {
-  IsoDateTime,
-  ProjectId,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+import { IsoDateTime, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -45,51 +41,61 @@ function makeTestHarness(initialShells: ReadonlyArray<OrchestrationV2ThreadShell
     initialShells.map((shell) => [shell.id, shell]),
   );
 
-  const projectionLayer = Layer.mock(ProjectionStore.ProjectionStoreV2)({
-    listActiveShellIndex: () =>
-      Effect.succeed(
-        [...shells.values()]
-          .filter((shell) => shell.deletedAt === null && shell.archivedAt === null)
-          .map((shell) => ({
-            id: shell.id,
-            projectId: shell.projectId,
-            lineage: shell.lineage,
-            settledOverride: shell.settledOverride,
-            settledAt: shell.settledAt,
-            pinnedAt: shell.pinnedAt,
-            pinOrderKey: shell.pinOrderKey,
-            snoozedUntil: shell.snoozedUntil,
-            mayBeLive: ProjectCoordinationService.isThreadWorkingForCoordination(shell),
-            hasRemoteTasks: false,
-          })),
-      ),
-    readShellSnapshot: (options) =>
-      Effect.succeed(
-        Effect.succeed({
-          schemaVersion: 1,
-          snapshotSequence: 1,
-          threads: [...shells.values()].filter(
-            (shell) =>
-              shell.deletedAt === null &&
-              shell.archivedAt === null &&
-              (options?.threadIds === undefined || options.threadIds.includes(shell.id)),
-          ),
-          archivedThreads: [],
-        }),
-      ),
-    getThreadShell: (id) => Effect.succeed(shells.get(id) ?? null),
-    getThreadTitles: (ids) =>
-      Effect.succeed(
-        Object.fromEntries(
-          ids.flatMap((id) => {
-            const shell = shells.get(id);
-            return shell === undefined ? [] : [[id, shell.title] as const];
-          }),
-        ) as Record<ThreadId, string>,
-      ),
-  });
-
   const dbLayer = NodeSqliteClient.layer({ filename: ":memory:" });
+  const projectionLayer = Layer.effect(
+    ProjectionStore.ProjectionStoreV2,
+    Effect.map(ProjectionStore.ProjectionStoreV2, (real) =>
+      ProjectionStore.ProjectionStoreV2.of({
+        ...real,
+        listActiveShellIndex: () =>
+          Effect.succeed(
+            [...shells.values()]
+              .filter((shell) => shell.deletedAt === null && shell.archivedAt === null)
+              .map((shell) => ({
+                id: shell.id,
+                projectId: shell.projectId,
+                lineage: shell.lineage,
+                settledOverride: shell.settledOverride,
+                settledAt: shell.settledAt,
+                pinnedAt: shell.pinnedAt,
+                pinOrderKey: shell.pinOrderKey,
+                snoozedUntil: shell.snoozedUntil,
+                mayBeLive: ProjectCoordinationService.isThreadWorkingForCoordination(shell),
+                hasRemoteTasks: false,
+              })),
+          ),
+        readShellSnapshot: (options) =>
+          Effect.succeed(
+            Effect.succeed({
+              schemaVersion: 1,
+              snapshotSequence: 1,
+              threads: [...shells.values()].filter(
+                (shell) =>
+                  shell.deletedAt === null &&
+                  shell.archivedAt === null &&
+                  (options?.threadIds === undefined || options.threadIds.includes(shell.id)),
+              ),
+              archivedThreads: [],
+            }),
+          ),
+        getThreadShell: (id) => Effect.succeed(shells.get(id) ?? null),
+        getThreadTitles: (ids) =>
+          Effect.succeed(
+            Object.fromEntries(
+              ids.flatMap((id) => {
+                const shell = shells.get(id);
+                return shell === undefined ? [] : [[id, shell.title] as const];
+              }),
+            ) as Record<ThreadId, string>,
+          ),
+      }),
+    ),
+  ).pipe(
+    Layer.provide(
+      ProjectionStore.layer.pipe(Layer.provide(Layer.merge(dbLayer, NodeCrypto.layer))),
+    ),
+  );
+
   const serviceLayer = ProjectCoordinationService.layer.pipe(
     Layer.provide(Layer.mergeAll(dbLayer, projectionLayer, NodeCrypto.layer)),
   );
