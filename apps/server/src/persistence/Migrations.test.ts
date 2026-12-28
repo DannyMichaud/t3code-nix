@@ -18,6 +18,8 @@ import {
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 
 import { BUILD_MIGRATION_HEAD, migrationManifest, runMigrations } from "./Migrations.ts";
+import ProjectCoordination from "./Migrations/186_ProjectCoordination.ts";
+import * as Migrator from "effect/sql/Migrator";
 
 const v2Migrations = migrationManifest.filter(([id]) => id >= 55);
 const newerMigrationId = BUILD_MIGRATION_HEAD + 1;
@@ -55,6 +57,52 @@ describe("runMigrations", () => {
       assert.include(String(exit), "55_OrchestrationV2 (recorded: FutureMainMigration)");
       assert.deepStrictEqual(yield* history, before);
       assert.strictEqual(yield* v2TableCount, 0);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect(
+    "reconciles legacy 120_ProjectCoordination while preserving coordination tables and data",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* runMigrations({ toMigrationInclusive: 119 });
+        yield* Migrator.make({})({
+          loader: Migrator.fromRecord({ "120_ProjectCoordination": ProjectCoordination }),
+        });
+        yield* sql`
+          INSERT INTO project_thread_claims (thread_id, project_id, summary, claimed_paths_json, updated_at)
+          VALUES ('thread-1', 'project-1', 'working on fix', '["src/a.ts"]', '2026-12-22T12:05:26.000Z')
+        `;
+        yield* sql`
+          INSERT INTO project_thread_inbox (id, project_id, from_thread_id, to_thread_id, broadcast, body, created_at)
+          VALUES ('msg-1', 'project-1', 'thread-1', 'thread-2', 0, 'hello', '2026-12-22T12:05:27.000Z')
+        `;
+
+        assert.deepStrictEqual(
+          yield* runMigrations(),
+          migrationManifest.filter(([id]) => id >= 120),
+        );
+        assert.deepStrictEqual(yield* runMigrations(), []);
+        assert.deepStrictEqual(yield* history, migrationManifest);
+        assert.strictEqual((yield* sql`SELECT * FROM project_thread_claims`).length, 1);
+        assert.strictEqual((yield* sql`SELECT * FROM project_thread_inbox`).length, 1);
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("rejects 120_ProjectCoordination when followed by unexpected later migrations", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 119 });
+      yield* sql`
+        INSERT INTO effect_sql_migrations (migration_id, name)
+        VALUES (120, 'ProjectCoordination'), (121, 'AgentFeedbackErrorCode')
+      `;
+      const exit = yield* Effect.exit(runMigrations());
+      assert.isTrue(Exit.isFailure(exit));
+      assert.include(
+        String(exit),
+        "120_PeerLinkReachabilityErrors (recorded: ProjectCoordination)",
+      );
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 

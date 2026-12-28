@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer";
 import * as Atom from "effect/reactivity/Atom";
 
 import { isGuestPage } from "../guestPage";
+import { isHostedStaticApp } from "../hostedPairing";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
 
 import * as Runtime from "../lib/runtime";
@@ -22,6 +23,11 @@ import * as ConnectionPlatform from "./platform";
 /** Only the local machine's environment feeds theme palettes; skip remote theme streams unless local is off and host lookup runs asynchronously. */
 export function shouldSubscribeEnvironmentThemes(target: ConnectionTarget): boolean {
   return target._tag === "PrimaryConnectionTarget" || isLocalEnvironmentDisabled();
+}
+
+/** Auto-adopt every T3 Connect environment on the account only when this client has no local backend of its own. */
+export function shouldAutoAdoptDiscoveredEnvironments(): boolean {
+  return isHostedStaticApp() || isLocalEnvironmentDisabled();
 }
 
 export const WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS = {
@@ -64,6 +70,7 @@ const layerProvidedClientConnection = layerClientState.pipe(
     Connection.layerWithOptions({
       ...WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,
       pingInterval: "10 seconds",
+      adoptDiscoveredEnvironments: shouldAutoAdoptDiscoveredEnvironments(),
     }),
   ),
   Layer.provideMerge(

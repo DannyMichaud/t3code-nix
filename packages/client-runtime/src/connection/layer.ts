@@ -181,6 +181,7 @@ const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscoveredEnviron
 export type ConnectionLayerOptions = RpcSession.RpcSessionOptions &
   RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorizationOptions & {
     readonly routeOrder?: ConnectionDriver.RouteOrder;
+    readonly adoptDiscoveredEnvironments?: boolean;
   };
 
 export function layerWithOptions(options: ConnectionLayerOptions) {
@@ -217,25 +218,32 @@ export function layerWithOptions(options: ConnectionLayerOptions) {
       yield* watchDiscoveredCompatibility().pipe(Effect.forkScoped);
       yield* registry.start;
       yield* wakeBackedOffDiscoveredEnvironments().pipe(Effect.forkScoped);
-      // Platform environments are applied first, or this machine's own environment, which the
-      // account also lists, would be saved as a T3 Connect one. An empty scan is a local backend
-      // that has not answered yet. The wait is bounded so a dead one does not block the rest.
-      const platformApplied = yield* Deferred.make<void>();
-      const markPlatformApplied = Deferred.succeed(platformApplied, undefined);
-      yield* platformSource.registrations.pipe(
-        Stream.runForEach((registrations) =>
-          registry
-            .reconcilePlatform(registrations)
-            .pipe(Effect.andThen(registrations.length > 0 ? markPlatformApplied : Effect.void)),
-        ),
-        Effect.ensuring(markPlatformApplied),
-        Effect.forkScoped,
-      );
-      yield* Deferred.await(platformApplied).pipe(
-        Effect.timeoutOption("10 seconds"),
-        Effect.andThen(adoptDiscoveredEnvironments()),
-        Effect.forkScoped,
-      );
+      if (options.adoptDiscoveredEnvironments === false) {
+        yield* platformSource.registrations.pipe(
+          Stream.runForEach((registrations) => registry.reconcilePlatform(registrations)),
+          Effect.forkScoped,
+        );
+      } else {
+        // Platform environments are applied first, or this machine's own environment, which the
+        // account also lists, would be saved as a T3 Connect one. An empty scan is a local backend
+        // that has not answered yet. The wait is bounded so a dead one does not block the rest.
+        const platformApplied = yield* Deferred.make<void>();
+        const markPlatformApplied = Deferred.succeed(platformApplied, undefined);
+        yield* platformSource.registrations.pipe(
+          Stream.runForEach((registrations) =>
+            registry
+              .reconcilePlatform(registrations)
+              .pipe(Effect.andThen(registrations.length > 0 ? markPlatformApplied : Effect.void)),
+          ),
+          Effect.ensuring(markPlatformApplied),
+          Effect.forkScoped,
+        );
+        yield* Deferred.await(platformApplied).pipe(
+          Effect.timeoutOption("10 seconds"),
+          Effect.andThen(adoptDiscoveredEnvironments()),
+          Effect.forkScoped,
+        );
+      }
     }).pipe(Effect.withSpan("clientRuntime.connection.application.start")),
   );
   const layerServerConfigSubscription = Layer.succeed(RpcSession.ServerConfigSubscription, options);

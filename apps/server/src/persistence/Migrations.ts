@@ -610,9 +610,21 @@ const makeMigrationLoader = (throughId?: number): Migrator.Loader<never> =>
   );
 
 const FIRST_V2_MIGRATION_ID = 55;
+const LEGACY_PROJECT_COORDINATION_ID = 120;
+const LEGACY_PROJECT_COORDINATION_NAME = "ProjectCoordination";
 const manifestNames = new Map<number, string>(migrationManifest);
 export const BUILD_MIGRATION_HEAD = Math.max(...migrationManifest.map(([id]) => id));
 type MigrationRow = { readonly id: number; readonly name: string };
+
+// Fork databases created before merging upstream v0.1.18 ran ProjectCoordination at id 120
+// before it was renumbered to 186. Its schema creation is idempotent (IF NOT EXISTS), so
+// dropping that trailing row lets upstream 120..185 and 186_ProjectCoordination run in order.
+function hasLegacyProjectCoordinationMigration(history: ReadonlyArray<MigrationRow>): boolean {
+  const last = history.at(-1);
+  return (
+    last?.id === LEGACY_PROJECT_COORDINATION_ID && last.name === LEGACY_PROJECT_COORDINATION_NAME
+  );
+}
 
 // A track switch is safe only when this build knows the recorded V2 history. Older
 // databases can have site-local migrations before V2, so those remain warnings.
@@ -630,14 +642,18 @@ export function checkMigrationHistory(
   }
 
   // Preview ids move before the migrator skips everything up to the highest recorded id.
-  const history =
+  const previewHistory =
     throughId < FIRST_V2_MIGRATION_ID ? recorded : reconciledV2PreviewHistory(recorded);
-  if (history === null) {
+  if (previewHistory === null) {
     return {
       reason:
         "Cannot upgrade V2 preview with unexpected later migrations. Start the build that wrote this database.",
     };
   }
+  const legacyProjectCoordination =
+    throughId >= LEGACY_PROJECT_COORDINATION_ID &&
+    hasLegacyProjectCoordinationMigration(previewHistory);
+  const history = legacyProjectCoordination ? previewHistory.slice(0, -1) : previewHistory;
   const latest = history.at(-1)?.id ?? 0;
   const names = new Map(history.map(({ id, name }) => [id, name]));
   for (const [id, name] of migrationManifest) {
@@ -649,7 +665,12 @@ export function checkMigrationHistory(
       };
     }
   }
-  return { history, latest, preview: history !== recorded };
+  return {
+    history,
+    latest,
+    preview: previewHistory !== recorded,
+    legacyProjectCoordination,
+  };
 }
 
 export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId?: number) {
@@ -657,7 +678,7 @@ export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId
   const tables = yield* sql`
     SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
   `;
-  if (tables.length === 0) return { latest: 0, preview: false };
+  if (tables.length === 0) return { latest: 0, preview: false, legacyProjectCoordination: false };
   const recorded = yield* sql<MigrationRow>`
     SELECT migration_id AS id, name FROM effect_sql_migrations ORDER BY migration_id
   `;
@@ -674,7 +695,11 @@ export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId
       "Database migration history diverges from this build; recorded migration ids are skipped, not reconciled by name.",
     ).pipe(Effect.annotateLogs({ divergent }));
   }
-  return { latest: result.latest, preview: result.preview };
+  return {
+    latest: result.latest,
+    preview: result.preview,
+    legacyProjectCoordination: result.legacyProjectCoordination,
+  };
 });
 
 export const isDatabaseBusy = (cause: unknown) =>
@@ -710,12 +735,28 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   toMigrationInclusive,
 }: RunMigrationsOptions = {}) {
   const progress = yield* Effect.serviceOption(DatabaseMigrationProgress.DatabaseMigrationProgress);
-  const { latest: latestRecordedId, preview } = yield* checkMigrations(toMigrationInclusive);
+  const {
+    latest: latestRecordedId,
+    preview,
+    legacyProjectCoordination,
+  } = yield* checkMigrations(toMigrationInclusive);
   // The desktop waits past its readiness budget until the finished line follows this one.
-  if (preview || latestRecordedId < (toMigrationInclusive ?? BUILD_MIGRATION_HEAD)) {
+  if (
+    preview ||
+    legacyProjectCoordination ||
+    latestRecordedId < (toMigrationInclusive ?? BUILD_MIGRATION_HEAD)
+  ) {
     yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
   }
   const previewMigrations = preview ? yield* reconcileV2PreviewMigration() : [];
+  if (legacyProjectCoordination) {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      DELETE FROM effect_sql_migrations
+      WHERE migration_id = ${LEGACY_PROJECT_COORDINATION_ID}
+        AND name = ${LEGACY_PROJECT_COORDINATION_NAME}
+    `;
+  }
   const pending = migrationEntries.filter(
     ([id]) =>
       id > latestRecordedId && (toMigrationInclusive === undefined || id <= toMigrationInclusive),

@@ -157,39 +157,40 @@ export function SocraticMasteryPanel({
   const percent = clampPercent(map?.overallPercent ?? state.overallPercent);
   const currentPhaseIndex = phaseIndex(state.phase);
 
-  const handleExportObsidian = async () => {
+  const handleExportObsidian = () => {
     if (exporting || !hasMessages) return;
     setExporting(true);
-    try {
-      const command = projectEnvironment.exportSocraticTutorObsidian;
-      const result = await runAtomCommand(
-        registry,
-        command,
-        { environmentId: threadRef.environmentId, input: { threadId: threadRef.threadId } },
-        { label: command.label, reportFailure: false, reportDefect: true },
-      );
-      if (result._tag === "Success") {
-        toastManager.add(
-          stackedThreadToast({
-            type: "success",
-            title: gt`Exported to Obsidian`,
-            description: result.value.path,
-          }),
-        );
-      } else if (!isAtomCommandInterrupted(result)) {
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Could not export to Obsidian`,
-            description:
-              thrownErrorMessage(squashAtomCommandFailure(result), m) ??
-              m(msg("An error occurred.")),
-          }),
-        );
-      }
-    } finally {
-      setExporting(false);
-    }
+    const command = projectEnvironment.exportSocraticTutorObsidian;
+    void runAtomCommand(
+      registry,
+      command,
+      { environmentId: threadRef.environmentId, input: { threadId: threadRef.threadId } },
+      { label: command.label, reportFailure: false, reportDefect: true },
+    )
+      .then((result) => {
+        if (result._tag === "Success") {
+          toastManager.add(
+            stackedThreadToast({
+              type: "success",
+              title: gt`Exported to Obsidian`,
+              description: result.value.path,
+            }),
+          );
+        } else if (!isAtomCommandInterrupted(result)) {
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: gt`Could not export to Obsidian`,
+              description:
+                thrownErrorMessage(squashAtomCommandFailure(result), m) ??
+                m(msg("An error occurred.")),
+            }),
+          );
+        }
+      })
+      .finally(() => {
+        setExporting(false);
+      });
   };
 
   return (

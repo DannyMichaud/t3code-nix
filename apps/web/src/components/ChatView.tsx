@@ -3837,42 +3837,45 @@ export default function ChatView(props: ChatViewProps) {
       scheduleComposerFocusStable();
     }
   });
-  const captureScreenTutorStable = useStableCallback(async () => {
+  const captureScreenTutorStable = useStableCallback(() => {
     const capture = window.desktopBridge?.captureScreenBehindWindow;
     if (!capture || capturingScreenTutor) return;
     setCapturingScreenTutor(true);
-    try {
-      const result = await capture();
-      const binary = window.atob(result.base64);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) {
-        bytes[i] = binary.charCodeAt(i);
-      }
-      const file = new File([bytes], "screen-capture.jpg", { type: result.mimeType });
-      composerRef.current?.addDroppedFiles([file]);
-      const existingPrompt = promptRef.current.trim();
-      const targetMastery = useSocraticTutorStore.getState().targetMastery;
-      const nextPrompt = isDraftHeroState
-        ? buildScreenTutorPrompt(result.windowContext, existingPrompt || undefined, targetMastery)
-        : existingPrompt
-          ? `${existingPrompt}\n\n(An updated screenshot of my screen is attached. Stay in Socratic Tutor mode and ask one focused question.)`
-          : "Look at what is on my screen right now and connect it to our current Socratic tutoring session. Stay in Socratic Tutor mode and ask one focused question.";
-      useComposerDraftStore.getState().setPrompt(composerDraftTarget, nextPrompt);
-      promptRef.current = nextPrompt;
-      window.requestAnimationFrame(() => {
-        void onComposerSendStable();
+    void capture()
+      .then((result) => {
+        const binary = window.atob(result.base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        const file = new File([bytes], "screen-capture.jpg", { type: result.mimeType });
+        composerRef.current?.addDroppedFiles([file]);
+        const existingPrompt = promptRef.current.trim();
+        const targetMastery = useSocraticTutorStore.getState().targetMastery;
+        const nextPrompt = isDraftHeroState
+          ? buildScreenTutorPrompt(result.windowContext, existingPrompt || undefined, targetMastery)
+          : existingPrompt
+            ? `${existingPrompt}\n\n(An updated screenshot of my screen is attached. Stay in Socratic Tutor mode and ask one focused question.)`
+            : "Look at what is on my screen right now and connect it to our current Socratic tutoring session. Stay in Socratic Tutor mode and ask one focused question.";
+        useComposerDraftStore.getState().setPrompt(composerDraftTarget, nextPrompt);
+        promptRef.current = nextPrompt;
+        window.requestAnimationFrame(() => {
+          void onComposerSendStable();
+        });
+      })
+      .catch((error: unknown) => {
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Could not capture screen`,
+            description:
+              error instanceof Error ? error.message : gt`Screen capture is unavailable.`,
+          }),
+        );
+      })
+      .finally(() => {
+        setCapturingScreenTutor(false);
       });
-    } catch (error) {
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Could not capture screen`,
-          description: error instanceof Error ? error.message : gt`Screen capture is unavailable.`,
-        }),
-      );
-    } finally {
-      setCapturingScreenTutor(false);
-    }
   });
   const onComposerResumeStable = useStableCallback(onResume);
   const onComposerCompactContextStable = useStableCallback(onCompactContext);

@@ -19,6 +19,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  shouldAutoAdoptDiscoveredEnvironments,
   shouldSubscribeEnvironmentThemes,
   WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,
 } from "../connection/runtime";
@@ -397,6 +398,39 @@ describe("web server config subscription options", () => {
       expect(shouldSubscribeEnvironmentThemes(primaryTarget)).toBe(true);
       expect(shouldSubscribeEnvironmentThemes(bearerTarget)).toBe(true);
       expect(shouldSubscribeEnvironmentThemes(relayTarget)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("auto-adopts discovered T3 Connect environments only when no local backend is active", () => {
+    expect(shouldAutoAdoptDiscoveredEnvironments()).toBe(false);
+
+    vi.stubGlobal("window", {
+      location: { href: "http://127.0.0.1:3773/" },
+      desktopBridge: { getLocalEnvironmentEnabled: () => true },
+    });
+    try {
+      expect(shouldAutoAdoptDiscoveredEnvironments()).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    vi.stubGlobal("window", {
+      location: { href: "http://127.0.0.1:3773/" },
+      desktopBridge: { getLocalEnvironmentEnabled: () => false },
+    });
+    try {
+      expect(shouldAutoAdoptDiscoveredEnvironments()).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    vi.stubGlobal("window", {
+      location: { href: "https://app.t3.codes/" },
+    });
+    try {
+      expect(shouldAutoAdoptDiscoveredEnvironments()).toBe(true);
     } finally {
       vi.unstubAllGlobals();
     }

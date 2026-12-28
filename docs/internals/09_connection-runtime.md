@@ -29,10 +29,12 @@ consume the runtime. Keeping retry and session ownership here prevents competing
   removal closes the scope and clears credentials, caches, and drafts. Cloud-account changes apply
   only to relay registrations and must never discard directly paired environments.
 - The [connection layer](../../packages/client-runtime/src/connection/layer.ts) saves every
-  compatible environment the T3 Connect account lists, so clients connect to all of them without
-  a manual step. It never adds a T3 Connect route to an environment saved over another route. The
-  catalog records each removal so a removed environment is not saved again; registering it by hand
-  or the sign-out cleanup forgets the record.
+  compatible environment the T3 Connect account lists unless `adoptDiscoveredEnvironments: false`
+  opts a client with its own local backend out of auto-adoption (preventing separate local desktop
+  instances sharing one Clerk account from merging each other's environments). It never adds a T3
+  Connect route to an environment saved over another route. The catalog records each removal so a
+  removed environment is not saved again; registering it by hand or the sign-out cleanup forgets
+  the record.
 
 ## HTTP authorization vs. socket lifetime
 
